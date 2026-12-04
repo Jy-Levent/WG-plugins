@@ -74,11 +74,15 @@ def main():
     pin = json.loads((ROOT / 'security/plugin-runtime.json').read_text(encoding='utf-8'))
     if f"ref: {pin.get('commit')}" not in selftest:
         fail('selftest host checkout must match the pinned runtime commit')
+    if f"repository: {pin.get('repository')}" not in selftest:
+        fail('selftest host checkout must use the pinned public mirror')
 
     for name in ('validate.yml', 'index.yml'):
         body = text(name)
-        if 'pull_request' in body and not re.search(r'github\.event\.pull_request\.base\.sha', body):
-            fail(name + ' PR path must run trusted base scripts, not candidate scripts')
+        if 'pull_request' in body and not re.search(r'github\.event\.pull_request\.base\.ref', body):
+            fail(name + ' PR path must checkout the trusted base branch symbolically')
+        if name == 'index.yml' and not re.search(r'- uses: actions/checkout@v4\n        if: github\.event_name == \'pull_request\'', body):
+            fail('index.yml must not try to checkout empty PR metadata on branch pushes')
         if 'cp -a candidate/.git' in body:
             fail(name + ' must not copy candidate git metadata into the trusted work copy')
         if 'find "candidate/' not in body:

@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { missingPackageFiles } = require('./sync-package-release');
+const { getOrCreateRelease, missingPackageFiles } = require('./sync-package-release');
 
 const hash = 'a'.repeat(64);
 const legacy = { Id: 'sample', Version: '1.0.0', Sha256: hash };
@@ -31,4 +31,39 @@ test('v5 包坐标和摘要仍须通过校验', () => {
     { ...v5, manifest: { ...v5.manifest, version: 'latest' } },
     { ...v5, package: { ...v5.package, sha256: 'invalid' } },
   ]) assert.throws(() => missingPackageFiles([value], []), /无效/);
+});
+
+test('首次发布时在 Release 不存在后创建并重新读取', () => {
+  let created = false;
+  const release = { id: 1, tag_name: 'plugin-packages', draft: false };
+  const result = getOrCreateRelease(
+    () => {
+      if (!created) {
+        const error = new Error('gh: Not Found (HTTP 404)');
+        error.stderr = Buffer.from('gh: Not Found (HTTP 404)');
+        throw error;
+      }
+      return release;
+    },
+    () => {
+      created = true;
+    },
+  );
+  assert.equal(created, true);
+  assert.equal(result, release);
+});
+
+test('Release 查询的非 404 错误不会被吞掉', () => {
+  let created = false;
+  assert.throws(() => getOrCreateRelease(
+    () => {
+      const error = new Error('HTTP 500');
+      error.stderr = Buffer.from('HTTP 500');
+      throw error;
+    },
+    () => {
+      created = true;
+    },
+  ), /HTTP 500/);
+  assert.equal(created, false);
 });

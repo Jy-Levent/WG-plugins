@@ -21,11 +21,11 @@ on:
   workflow_dispatch:
     inputs:
       audit_commit:
-        description: '待重新检测的本仓库提交 SHA（完整 40 位）'
+        description: '待重新检测的本仓库提交 SHA（完整 40 或 64 位）'
         required: true
         type: string
       audit_base:
-        description: '该投稿原有的可信 main 基线 SHA（完整 40 位）'
+        description: '该投稿原有的可信 main 基线 SHA（完整 40 或 64 位）'
         required: true
         type: string
 
@@ -50,7 +50,7 @@ jobs:
         env:
           GIT_DEFAULT_HASH: sha256
         with:
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          ref: ${{ github.event.pull_request.base.ref || github.ref_name }}
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -95,7 +95,7 @@ jobs:
           set -euo pipefail
           args=(--repo "$AUDIT_REPO" --ref "$AUDIT_SHA" --base-repo "$AUDIT_BASE_REPO"
                 --output "$RUNNER_TEMP/gate/static")
-          if [ -n "${AUDIT_BASE:-}" ] && [ "$AUDIT_BASE" != "0000000000000000000000000000000000000000" ]; then
+          if [ -n "${AUDIT_BASE:-}" ] && [[ ! "$AUDIT_BASE" =~ ^0+$ ]]; then
             args+=(--base "$AUDIT_BASE")
           fi
           if [ -f "$RUNNER_TEMP/changed-files.json" ]; then

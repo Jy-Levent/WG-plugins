@@ -8,11 +8,14 @@ SHA='a'*40
 class InstallTests(unittest.TestCase):
     def setUp(self):
         self.dest=pathlib.Path(tempfile.mkdtemp(prefix='鲸鲸 skill install '))
+        self.sha=SHA
         self.files={p.relative_to(SKILL).as_posix():p.read_bytes() for p in SKILL.rglob('*') if p.is_file() and '__pycache__' not in p.parts}
     def get(self,url):
         self.assertTrue(url.startswith(('https://api.github.com/repos/Muzi0336/WG-plugins/', 'https://raw.githubusercontent.com/Muzi0336/WG-plugins/')), url)
-        if '/commits/' in url:return json.dumps({'sha':SHA}).encode()
-        if '/git/trees/' in url:return json.dumps({'tree':[{'path':i.PREFIX+n,'type':'blob','mode':'100644','sha':hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()} for n,b in self.files.items()]}).encode()
+        if '/commits/' in url:return json.dumps({'sha':self.sha}).encode()
+        if '/git/trees/' in url:
+            algorithm=hashlib.sha256 if len(self.sha)==64 else hashlib.sha1
+            return json.dumps({'tree':[{'path':i.PREFIX+n,'type':'blob','mode':'100644','sha':algorithm(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()} for n,b in self.files.items()]}).encode()
         from urllib.parse import unquote
         return self.files[unquote(url.split(i.PREFIX)[1])]
     def test_install_integrity_and_no_overwrite(self):
@@ -22,6 +25,11 @@ class InstallTests(unittest.TestCase):
         self.assertEqual((target/'SKILL.md').read_bytes(),self.files['SKILL.md'])
         self.assertFalse(result['executedDownloadedCode'])
         with self.assertRaisesRegex(ValueError,'exists'):i.install(self.dest,get=self.get)
+    def test_sha256_commit_and_blob_integrity(self):
+        self.sha='a'*64
+        result=i.install(self.dest,get=self.get)
+        self.assertEqual(result['commit'],self.sha)
+        self.assertEqual((self.dest/'whale-plugin-author'/'SKILL.md').read_bytes(),self.files['SKILL.md'])
     def test_network_failure(self):
         def broken(url):
             if 'raw.githubusercontent' in url:raise OSError('synthetic network failure')

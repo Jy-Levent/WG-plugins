@@ -25,6 +25,9 @@ MAX_SNAPSHOT = 128 * 1024 * 1024
 REPOSITORY = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]{0,38}/(?!\.{1,2}$)[A-Za-z0-9_.-]{1,100}', re.ASCII)
 COMMIT = re.compile(r'(?:[a-f0-9]{40}|[a-f0-9]{64})', re.ASCII)
 
+def is_zero_oid(value):
+    return value in ('0' * 40, '0' * 64)
+
 
 def json_data(data):
     def pairs(items):
@@ -326,7 +329,7 @@ def main():
         snapshot(args.repo, args.ref, candidate)
         generate_catalogs(candidate)
         base = None
-        if args.base and args.base != '0' * 40:
+        if args.base and not is_zero_oid(args.base):
             base = root / 'base'
             base.mkdir()
             snapshot(args.repo, args.base, base)

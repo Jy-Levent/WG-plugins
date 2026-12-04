@@ -7,6 +7,21 @@ const { collect } = require('./build-index');
 const repository = 'Muzi0336/WG-plugins';
 const tag = 'plugin-packages';
 
+function isNotFound(error) {
+  const detail = Buffer.isBuffer(error.stderr) ? error.stderr.toString('utf8') : String(error.stderr || error.message || '');
+  return /HTTP 404|Not Found/i.test(detail);
+}
+
+function getOrCreateRelease(getRelease, createRelease) {
+  try {
+    return getRelease();
+  } catch (error) {
+    if (!isNotFound(error)) throw error;
+    createRelease();
+    return getRelease();
+  }
+}
+
 function missingPackageFiles(catalog, assets) {
   const byName = new Map(assets.map(asset => [asset.name, asset]));
   const found = new Set();
@@ -32,14 +47,24 @@ function missingPackageFiles(catalog, assets) {
 }
 
 function main() {
-  const release = JSON.parse(execFileSync('gh', ['api', `repos/${repository}/releases/tags/${tag}`], { encoding: 'utf8' }));
+  const root = path.resolve(__dirname, '..');
+  const catalog = Object.values(collect(root)).flat();
+  if (catalog.length === 0) {
+    console.log('目录没有可发布的安装包；跳过下载统计 Release。');
+    return;
+  }
+  const getRelease = () => JSON.parse(execFileSync('gh', ['api', `repos/${repository}/releases/tags/${tag}`], { encoding: 'utf8' }));
+  const release = getOrCreateRelease(getRelease, () => {
+    console.log(`初始化下载统计 Release ${tag}`);
+    execFileSync('gh', ['release', 'create', tag, '--target', 'main', '--title', '鲸鲸插件安装包',
+      '--notes', '由市场自动化同步安装包，供客户端统计下载量。', '--repo', repository], { stdio: 'inherit' });
+  });
   if (release.draft || release.tag_name !== tag || !Number.isSafeInteger(release.id)) {
     throw new Error('下载统计 Release 尚未公开');
   }
   const pages = JSON.parse(execFileSync('gh', ['api', '--paginate', '--slurp',
     `repos/${repository}/releases/${release.id}/assets?per_page=100`], { encoding: 'utf8' }));
-  const root = path.resolve(__dirname, '..');
-  const missing = missingPackageFiles(Object.values(collect(root)).flat(), pages.flat());
+  const missing = missingPackageFiles(catalog, pages.flat());
   for (const name of missing) {
     console.log(`同步插件包 ${name}`);
     execFileSync('gh', ['release', 'upload', tag, path.join(root, 'packages', name), '--repo', repository], { stdio: 'inherit' });
@@ -47,4 +72,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { missingPackageFiles };
+module.exports = { getOrCreateRelease, isNotFound, missingPackageFiles };

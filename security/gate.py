@@ -30,7 +30,7 @@ from zipfile import ZipFile
 TRUSTED = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TRUSTED))
 sys.path.insert(0, str(TRUSTED / 'security'))
-from audit import COMMIT, REPOSITORY, api, fetch, json_data, referenced_packages, safe_path, snapshot  # noqa: E402
+from audit import COMMIT, REPOSITORY, api, fetch, is_zero_oid, json_data, referenced_packages, safe_path, snapshot  # noqa: E402
 
 CATALOG = 'index-v5.json'
 FROZEN_CATALOGS = {'index.json', 'index-v2.json', 'index-v3.json', 'index-v4.json'}
@@ -378,7 +378,7 @@ def main():
             root = Path(directory) / 'candidate'
             root.mkdir()
             base = None
-            if args.base and args.base != '0' * 40:
+            if args.base and not is_zero_oid(args.base):
                 base = Path(directory) / 'base'
                 base.mkdir()
                 # P0-3：先取可信 protocol，再让 validator/index 生成看到它。

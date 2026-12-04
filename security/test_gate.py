@@ -724,7 +724,7 @@ class WorkflowShapeTests(unittest.TestCase):
     def test_manual_recheck_keeps_checker_and_signature_on_trusted_main(self):
         body = (Path(gate.TRUSTED) / '.github/workflows/security.yml').read_text(encoding='utf-8')
         static = body.split('\n  isolate:', 1)[0]
-        self.assertIn('ref: ${{ github.event.pull_request.base.sha || github.sha }}', static)
+        self.assertIn('ref: ${{ github.event.pull_request.base.ref || github.ref_name }}', static)
         self.assertNotIn('ref: ${{ inputs.', static)
         self.assertIn('AUDIT_SHA: ${{ inputs.audit_commit ||', static)
         self.assertIn('AUDIT_BASE: ${{ inputs.audit_base ||', static)
