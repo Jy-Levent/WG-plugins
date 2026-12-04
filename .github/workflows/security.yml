@@ -47,6 +47,8 @@ jobs:
       pull-requests: read
     steps:
       - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
         with:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false

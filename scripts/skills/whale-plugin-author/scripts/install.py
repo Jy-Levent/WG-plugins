@@ -18,7 +18,7 @@ def install(dest, ref='main', get=fetch):
     if target.exists() or target.is_symlink(): raise ValueError('skill exists; refusing overwrite')
     info = json.loads(get(f'https://api.github.com/repos/{REPO}/commits/{quote(ref, safe="")}'))
     commit = info['sha']
-    if not re.fullmatch('[0-9a-f]{40}', commit): raise ValueError('invalid resolved commit')
+    if not re.fullmatch('(?:[0-9a-f]{40}|[0-9a-f]{64})', commit): raise ValueError('invalid resolved commit')
     tree = json.loads(get(f'https://api.github.com/repos/{REPO}/git/trees/{commit}?recursive=1'))
     if tree.get('truncated'): raise ValueError('truncated tree; refusing incomplete install')
     entries = [x for x in tree['tree'] if x['path'].startswith(PREFIX) and x['type'] != 'tree']
@@ -33,7 +33,7 @@ def install(dest, ref='main', get=fetch):
         data = get(f'https://raw.githubusercontent.com/{REPO}/{commit}/{PREFIX}{quote(name, safe="/")}')
         total += len(data)
         if len(data)>LIMIT or total>16*1024*1024: raise ValueError('skill exceeds size limit')
-        blob = hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
+        blob = (hashlib.sha256 if len(commit) == 64 else hashlib.sha1)(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
         if blob != item['sha']: raise ValueError('Git blob mismatch')
         files[name] = data
     for needed in ('SKILL.md','source.json','protocol.json','scripts/author.js'):

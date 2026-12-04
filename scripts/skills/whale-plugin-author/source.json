@@ -150,7 +150,7 @@
     "references/submission.md": "f077ff82c375e5e943e3253ef87ea7ff0de724aa344e249fbb6a385cc30fee3f",
     "references/workflow.md": "1bef6c4b23c24ec4afd34cb6fd27a60142efd04eaaf5c8a5055142c2e8c1524f",
     "scripts/author.js": "4d2e1dfeefe999c1ae0eb5a59f0e6fa7372dada32fe9577846e3e7f89befb08a",
-    "scripts/install.py": "d348ca049ae3436de0eab6be90c8d054f7e8f87a2e7a1a4a2d6e2d334d4d88cd",
+    "scripts/install.py": "d8b408536ac0b52f537185fc5a36e7ccf76416240654614983f130571517defd",
     "scripts/lib/host-cli.js": "dc4c7d214a30959811fabc89e059de3dcbd1cfa270aebb275563220892e8a789",
     "scripts/lib/market-validate.py": "a5e45c0e747e5ff89a6282a4efa2f08b7215dc91202ebf04cb987b42ed10ed36",
     "scripts/lib/pluginProtocol.js": "2dcf062361d2abac31d59677d18c6213172e4f272e3295500eae8c129d66e9dc",

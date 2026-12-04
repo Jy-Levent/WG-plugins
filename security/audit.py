@@ -23,7 +23,7 @@ CATALOG_NAMES = (*CATALOGS, 'index-personas.json')
 MAX_ENTRIES = 64
 MAX_SNAPSHOT = 128 * 1024 * 1024
 REPOSITORY = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]{0,38}/(?!\.{1,2}$)[A-Za-z0-9_.-]{1,100}', re.ASCII)
-COMMIT = re.compile(r'[a-f0-9]{40}', re.ASCII)
+COMMIT = re.compile(r'(?:[a-f0-9]{40}|[a-f0-9]{64})', re.ASCII)
 
 
 def json_data(data):
