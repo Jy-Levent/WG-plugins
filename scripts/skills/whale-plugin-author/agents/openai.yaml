@@ -1,0 +1,4 @@
+interface:
+  display_name: "鲸鲸插件作者"
+  short_description: "低等级优先制作、测试和打包鲸鲸插件"
+  default_prompt: "使用 $whale-plugin-author 制作插件，先判断最低充分等级并明确制作范围。"

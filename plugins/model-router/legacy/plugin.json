@@ -1,0 +1,18 @@
+{
+  "Author": "WhaleGirl社区贡献",
+  "Api": 4,
+  "ExecutionTimeoutMs": 22000,
+  "Permissions": [
+    "system.full"
+  ],
+  "Hooks": [
+    "chat.generate"
+  ],
+  "Id": "model-router",
+  "ResultLabel": "轻量模型回复",
+  "Kind": "message",
+  "Name": "轻问路由",
+  "Version": "1.1.0",
+  "Description": "按本地规则将短消息交给所选模型。内置鲸鲸 4.2.1 的 10 个聊天渠道，支持自定义渠道及失败回退。",
+  "MinAppVersion": "4.1.2"
+}

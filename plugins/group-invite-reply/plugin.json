@@ -1,0 +1,42 @@
+{
+  "format": "whale-plugin/1",
+  "level": 3,
+  "id": "group-invite-reply",
+  "name": "群聊邀请接话",
+  "author": "WilliamsSum",
+  "version": "1.1.1",
+  "minAppVersion": "4.3.0",
+  "description": "在指定微信群中，用预先设置的完整短句邀请鲸鲸接话；3 级受限 Wasm 插件，只向宿主提出唤醒，沿用宿主的回复限制。",
+  "entry": "plugin.wasm",
+  "runtime": "wasm-restricted",
+  "provides": {
+    "chat.pre_reply@1": {
+      "mode": "gate",
+      "scope": "all"
+    }
+  },
+  "calls": [],
+  "settingsSchema": {
+    "type": "object",
+    "properties": {
+      "enabled": {
+        "type": "boolean",
+        "title": "启用邀请接话",
+        "description": "关闭后所有消息沿用宿主规则；未设置时按启用处理。"
+      },
+      "groups": {
+        "type": "string",
+        "title": "群会话 ID",
+        "description": "填写完整群会话 ID，用逗号或换行分隔。留空时不介入任何会话。",
+        "maxLength": 2000
+      },
+      "phrases": {
+        "type": "string",
+        "title": "邀请短句",
+        "description": "用逗号或换行分隔。整句匹配，允许句末附加句号、问号或叹号。",
+        "maxLength": 2000
+      }
+    },
+    "additionalProperties": false
+  }
+}

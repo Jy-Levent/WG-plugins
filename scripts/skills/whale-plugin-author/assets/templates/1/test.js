@@ -1,0 +1,2 @@
+const assert=require('node:assert/strict');const fs=require('node:fs');
+for(const text of ['', '中文 hello']){const b=Buffer.from(text);const out=[]; const mod=new WebAssembly.Module(fs.readFileSync(__dirname+'/plugin.wasm')); const i=new WebAssembly.Instance(mod,{whale_plugin:{input_size:()=>b.length,input_byte:n=>n>=0&&n<b.length?b[n]:-1,output_byte:n=>out.push(n&255)}});const value=i.exports.run();assert.equal(value,b.length);}console.log('Wasm behavior passed');

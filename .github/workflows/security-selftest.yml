@@ -1,0 +1,59 @@
+name: security-selftest
+
+# 维护工具 CI，不是上架门禁：
+#   · 它执行 PR 里的检查器测试，只用于开发回归；
+#   · 它不产生可信投稿结论，也不签署任何东西；
+#   · 它没有 secrets、没有写入权限；只读 token 仅用于 checkout。
+# 可信投稿门禁见 security.yml（pull_request_target + 可信 base）。
+on:
+  pull_request:
+  push:
+    branches: [main, 'feat/4.3']
+permissions:
+  contents: read
+jobs:
+  tests:
+    name: 检测器回归（非门禁）
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Checkout whale_girl host runtime
+        uses: actions/checkout@v4
+        with:
+          repository: Banan1cee/whale_girl
+          ref: e91a7e4b37716266f2c17a02a74236f28f4e0a37
+          path: host
+          persist-credentials: false
+      # 可信检查器先于插件迁移进入 main；有新版 Wasm 投稿时必须跑真实宿主回归。
+      - name: Gate Wasm parity and real host runtime
+        if: hashFiles('plugins/group-invite-reply/plugin.wasm') != ''
+        env:
+          WHALE_HOST_ROOT: ${{ github.workspace }}/host
+        run: node --test tests/gate-wasm-parity.test.js tests/gate-wasm-host-runtime.integration.test.js
+      - name: 维护脚本回归
+        run: node --test scripts/sync-package-release.test.js scripts/sync-discussion-issues.test.js tests/market-docs.test.js tests/submit-workflow.test.js
+      - name: 检测器对抗回归
+        env:
+          PYTHONUTF8: '1'
+        run: python -m unittest discover -s security -p 'test_*.py' -v
+      - name: 隔离适配器自检（不启动容器、不加载插件）
+        run: |
+          set -euo pipefail
+          node --check security/harness/run.cjs
+          node security/harness/selftest.cjs
+      - name: 工作流/门禁静态自检
+        if: success()
+        env:
+          PYTHONUTF8: '1'
+        run: python security/selftest_workflows.py

@@ -1,0 +1,10 @@
+# 插件源码、展示文件与安装包按原始字节绑定哈希，禁止检出时自动改写换行。
+/plugins/** -text
+/packages/*.zip -text
+/index*.json text eol=lf
+
+# 隔离适配器与 pin 绑定原始字节，跨平台固定 LF。
+/security/harness/*.cjs text eol=lf
+
+# Skill 完整性校验绑定发布字节，所有平台固定 LF。
+/scripts/skills/** text eol=lf

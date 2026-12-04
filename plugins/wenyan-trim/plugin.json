@@ -1,0 +1,75 @@
+{
+  "format": "whale-plugin/1",
+  "level": 4,
+  "id": "wenyan-trim",
+  "name": "文言转换器",
+  "author": "赤岸",
+  "version": "1.0.0",
+  "minAppVersion": "4.3.0",
+  "description": "让她先用严格范式文言写腹稿，再译回白话发出，并顺手删掉重复、复述和绕圈子的废话；收束是纯本地规则。",
+  "entry": "plugin.js",
+  "runtime": "node-full",
+  "provides": {
+    "chat.prompt@1": {
+      "mode": "enhance",
+      "scope": "all"
+    },
+    "chat.reply@1": {
+      "mode": "replace",
+      "scope": "all"
+    }
+  },
+  "calls": [
+    "model.complete@1"
+  ],
+  "dataAccess": [
+    "model.prompt",
+    "chat.history"
+  ],
+  "settingsSchema": {
+    "type": "object",
+    "properties": {
+      "enabled": {
+        "type": "boolean",
+        "title": "启用",
+        "description": "关闭后完全不干预：不注入文风，也不改草稿。"
+      },
+      "mode": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "roundtrip"
+        ],
+        "title": "模式",
+        "description": "draft：她先用文言写腹稿，插件译回白话（1 次模型调用）；roundtrip：她照常写白话，插件先译文言再译回白话（2 次调用）。"
+      },
+      "convertPrivate": {
+        "type": "boolean",
+        "title": "私聊生效"
+      },
+      "convertGroups": {
+        "type": "boolean",
+        "title": "群聊生效"
+      },
+      "trimEnabled": {
+        "type": "boolean",
+        "title": "收束层",
+        "description": "白话化之后再按本地规则去重、去复述、删绕圈子的话；不调用模型。"
+      },
+      "targetChars": {
+        "type": "integer",
+        "minimum": 60,
+        "maximum": 400,
+        "title": "收束目标字数"
+      },
+      "maxTokens": {
+        "type": "integer",
+        "minimum": 200,
+        "maximum": 2000,
+        "title": "单次转换输出上限"
+      }
+    },
+    "additionalProperties": false
+  },
+  "executionTimeoutMs": 20000
+}

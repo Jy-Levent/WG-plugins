@@ -1,0 +1,116 @@
+{
+  "date": "2026-12-03",
+  "platform": "Windows",
+  "node": "v24.18.1",
+  "status": "local maintenance and official GitHub skill installation verified; documentation follow-up pending PR merge",
+  "hostCommit": "15082ec94f75c1615835b4aaaf0f1308d6118aae",
+  "marketBaseCommit": "733e6d8860d2d6f6b4f6c8120ec711458cea3c48",
+  "checks": {
+    "standaloneAuthorRegression": {
+      "passed": true,
+      "checks": 156,
+      "includes": [
+        "independent copy with Chinese/spaced path",
+        "levels 0-4 and both Agent templates",
+        "standalone Markdown references",
+        "source-built Wasm and fake host calls",
+        "static no-execution sentinel",
+        "negative manifest/ZIP/contrast cases"
+      ]
+    },
+    "currentContractRegression": {
+      "passed": true,
+      "tests": 4,
+      "failedBeforeSync": 4,
+      "includes": [
+        "Node Agent host calls and composed providers",
+        "route-only integer priority bounds",
+        "4 KiB Agent Wasm output ceiling",
+        "local-file image input schema"
+      ]
+    },
+    "sourceSyncRegression": {
+      "passed": true,
+      "includes": [
+        "immutable Git object reads",
+        "dirty host worktree preserved",
+        "complete LF content hashes",
+        "historical per-file source commits",
+        "reproducible same-commit sync",
+        "invalid source leaves snapshot unchanged"
+      ]
+    },
+    "installerTransportTests": {
+      "passed": true,
+      "tests": 7,
+      "transport": "synthetic official GitHub responses, not a real remote installation"
+    },
+    "skillStructure": "passed",
+    "sourceIntegrity": "passed",
+    "marketValidatorRegression": {
+      "passed": true,
+      "tests": 42
+    },
+    "marketCatalogValidation": {
+      "passed": true,
+      "entries": 25
+    },
+    "marketDocumentationRegression": {
+      "passed": true,
+      "tests": 9
+    },
+    "submitWorkflowRegression": {
+      "passed": true,
+      "tests": 2
+    },
+    "securityAuditRegression": {
+      "passed": true,
+      "tests": 23
+    },
+    "wasmParityRegression": {
+      "passed": true,
+      "tests": 9
+    },
+    "hostLayerCheck": "passed",
+    "hostReleaseCheck": {
+      "passed": true,
+      "checks": 22
+    },
+    "skillPrivacyScan": "passed",
+    "wholeMarketPrivacyScan": {
+      "passed": false,
+      "findings": 9,
+      "scope": "existing plugin/test fixtures; no findings added by this change; unrelated files preserved"
+    },
+    "officialRemoteInstall": {
+      "passed": true,
+      "date": "2026-12-03",
+      "installer": "skills@1.10.0 from npm",
+      "commit": "6cef87f6b13b46fae936a408c3f42cf9f91883a5",
+      "source": "https://github.com/Muzi0336/WG-plugins/tree/6cef87f6b13b46fae936a408c3f42cf9f91883a5/scripts/skills/whale-plugin-author",
+      "repositoryRootDiscovery": "npx skills@1.10.0 add Muzi0336/WG-plugins --list passed",
+      "scope": "isolated temporary home; Codex global copy; real user skill untouched",
+      "sourceLock": "commit, ref, skillPath and skillFolderHash recorded by installer",
+      "verification": [
+        "all contentHashes and registry equality passed",
+        "owning market protocol and validator match passed"
+      ],
+      "limitations": "exact installed commit predates this installation-guide follow-up; PR branch success does not imply main availability"
+    }
+  },
+  "notVerified": [
+    "C/clang alternative: clang and wasm-ld unavailable; Node Wasm source-build path passed",
+    "Node 18 / Ubuntu maintenance CI not executed locally",
+    "independent AI evaluation not run; no delegation authorization",
+    "fixed-image Docker isolation not rerun for this documentation/tool sync",
+    "real client install/enable/send not run",
+    "post-merge main installation of this documentation follow-up not run"
+  ],
+  "safety": {
+    "pluginsInstalled": false,
+    "realMessagesSent": false,
+    "hostModified": false,
+    "marketIndexModified": false,
+    "securityGateModified": false
+  }
+}

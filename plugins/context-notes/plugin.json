@@ -1,0 +1,32 @@
+{
+  "format": "whale-plugin/1",
+  "level": 3,
+  "id": "context-notes",
+  "name": "上下文读取",
+  "author": "Xiaokun2233",
+  "version": "2.1.0",
+  "minAppVersion": "4.3.0",
+  "description": "三件事：群里刚回过一轮时压掉后续连发（12 秒内不重复接话）；回复前读最近 12 条并用独立 state 累计跨轮上下文补便签；发送前清 Markdown、压空白、拦跑飞。",
+  "entry": "plugin.wasm",
+  "runtime": "wasm-restricted",
+  "provides": {
+    "chat.pre_reply@1": {
+      "mode": "gate",
+      "scope": "all"
+    },
+    "chat.prompt@1": {
+      "mode": "enhance",
+      "scope": "all"
+    },
+    "chat.before_send@1": {
+      "mode": "enhance",
+      "scope": "all"
+    }
+  },
+  "calls": [],
+  "compat": "api3",
+  "dataAccess": [
+    "chat.history",
+    "model.prompt"
+  ]
+}

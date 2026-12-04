@@ -1,0 +1,22 @@
+{
+  "format": "whale-plugin/1",
+  "level": 4,
+  "id": "sample-plugin",
+  "name": "示例插件",
+  "author": "Your Name",
+  "version": "1.0.0",
+  "minAppVersion": "4.3.0",
+  "description": "独立作者模板",
+  "entry": "plugin.js",
+  "runtime": "node-full",
+  "provides": {
+    "task.tick@1": {
+      "mode": "schedule",
+      "scope": "all",
+      "intervalSeconds": 60
+    }
+  },
+  "calls": [
+    "status.read@1"
+  ]
+}

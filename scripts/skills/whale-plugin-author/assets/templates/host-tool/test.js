@@ -1,0 +1,1 @@
+const assert=require('node:assert/strict');const fn=require('./plugin').providers['tool.run@1'];let calls=[];(async()=>{await fn({},{host:{call:async(...a)=>{calls.push(a);return {};}}});assert.deepEqual(calls,[['status.read@1',{}]]);console.log('mock host passed')})().catch(e=>{console.error(e);process.exitCode=1});

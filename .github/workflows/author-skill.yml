@@ -1,0 +1,31 @@
+name: author-skill
+# Only trusted main/manual maintenance runs execute skill code. Never execute PR candidates here.
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/skills/**', 'tests/author-skill.test.js', 'tests/author-skill-rules.test.js', 'tests/sync-plugin-protocol.test.js', 'scripts/sync-plugin-protocol.js', 'tests/test_skill_install.py', '.github/workflows/author-skill.yml', 'protocol.json', 'validate.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  skill:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node scripts/skills/whale-plugin-author/scripts/verify-sources.js .
+      - run: node tests/author-skill.test.js
+      - run: node tests/author-skill-rules.test.js
+      - run: node tests/sync-plugin-protocol.test.js
+      - run: python -X utf8 tests/test_skill_install.py

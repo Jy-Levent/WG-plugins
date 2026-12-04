@@ -1,0 +1,61 @@
+{
+  "format": "whale-plugin/1",
+  "level": 4,
+  "id": "whale-dsh-bridge",
+  "name": "DSH 桥接",
+  "author": "LFrs-Cyberpunk",
+  "version": "2.0.3",
+  "minAppVersion": "4.3.0",
+  "description": "把本轮回复转给本机 DSH 生成；未连通、无文本或出错时自动交回鲸鲸原模型，不会不回消息。人设默认使用鲸鲸本轮 system；只访问设置里的 DSH 地址，失败原因写到插件数据目录便于排查。",
+  "entry": "plugin.js",
+  "runtime": "node-full",
+  "executionTimeoutMs": 60000,
+  "provides": {
+    "chat.generate@1": {
+      "mode": "route",
+      "scope": "all",
+      "priority": 0
+    }
+  },
+  "calls": [],
+  "settingsSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "url": {
+        "type": "string",
+        "maxLength": 500,
+        "title": "DSH 地址",
+        "description": "默认 http://127.0.0.1:57321；只把消息发到这个地址"
+      },
+      "token": {
+        "type": "string",
+        "maxLength": 500,
+        "title": "桥接令牌",
+        "description": "DSH 侧要求的 Bearer token；为空时不转发"
+      },
+      "timeoutMs": {
+        "type": "integer",
+        "minimum": 1000,
+        "maximum": 55000,
+        "title": "超时",
+        "description": "毫秒，默认 40000"
+      },
+      "enabled": {
+        "type": "boolean",
+        "title": "启用桥接",
+        "description": "关闭时全部交回鲸鲸原模型"
+      },
+      "personaSource": {
+        "type": "string",
+        "maxLength": 40,
+        "title": "人设来源",
+        "description": "whale=使用本轮 system；custom=由 DSH 侧决定"
+      }
+    }
+  },
+  "dataAccess": [
+    "model.prompt",
+    "chat.history"
+  ]
+}

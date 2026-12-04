@@ -1,0 +1,14 @@
+{
+  "format": "whale-plugin/1",
+  "level": 0,
+  "id": "sample-plugin",
+  "name": "示例插件",
+  "author": "Your Name",
+  "version": "1.0.0",
+  "minAppVersion": "4.3.0",
+  "description": "独立作者模板",
+  "entry": "theme.json",
+  "runtime": "theme-data",
+  "provides": {},
+  "calls": []
+}

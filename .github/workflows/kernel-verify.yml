@@ -1,0 +1,79 @@
+name: kernel-verify
+
+# 用宿主 main 的清单规则复验市场目录：宿主一改契约，哪些插件会被拒，在这里先看见。
+#
+# 只读、只报告：不执行插件代码、不解析 ZIP、不改 index*.json，也不作为合并门禁。
+# 判定逻辑放在宿主仓库 scripts/verify-market-plugins.js，这里只负责取数据、跑它、留报告；
+# 市场再写一份校验器就会出现「两边都绿、装上却拒」，这正是兼容性问题的来源。
+#
+# 需要卡门禁时，把调用改成加 --fail-on-incompatible 即可。
+on:
+  workflow_dispatch:
+  schedule:
+    # 每周一 04:00（北京时间）跑一次，赶在发版前发现断档
+    - cron: '0 20 * * 0'
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'plugins/**'
+      - 'packages/**'
+      - 'index-v5.json'
+      - 'protocol.json'
+      # 改这个工作流本身也要跑一次，否则语法错误要等合并后才看得见
+      - '.github/workflows/kernel-verify.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Banan1cee/whale_girl
+          ref: main
+          path: kernel
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: 宿主是否已提供复验脚本
+        id: probe
+        run: |
+          set -euo pipefail
+          if [ -f kernel/scripts/verify-market-plugins.js ]; then
+            echo "ready=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=0" >> "$GITHUB_OUTPUT"
+            echo "::notice::宿主 main 还没有 scripts/verify-market-plugins.js，本次跳过；宿主合并后自动生效。"
+          fi
+      - name: 用宿主 main 复验市场目录
+        if: steps.probe.outputs.ready == '1'
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          set -euo pipefail
+          node kernel/scripts/verify-market-plugins.js --market . --json "$RUNNER_TEMP/verified.json" > "$RUNNER_TEMP/summary.txt"
+          cat "$RUNNER_TEMP/summary.txt"
+          {
+            echo '### 宿主复验'
+            echo '```'
+            cat "$RUNNER_TEMP/summary.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: 保存复验报告
+        if: steps.probe.outputs.ready == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-verify
+          path: ${{ runner.temp }}/verified.json
+          retention-days: 30
+          if-no-files-found: error

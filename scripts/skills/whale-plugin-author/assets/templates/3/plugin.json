@@ -1,0 +1,19 @@
+{
+  "format": "whale-plugin/1",
+  "level": 3,
+  "id": "sample-plugin",
+  "name": "示例插件",
+  "author": "Your Name",
+  "version": "1.0.0",
+  "minAppVersion": "4.3.0",
+  "description": "独立作者模板",
+  "entry": "plugin.wasm",
+  "runtime": "wasm-restricted",
+  "provides": {
+    "chat.pre_reply@1": {
+      "mode": "gate",
+      "scope": "all"
+    }
+  },
+  "calls": []
+}
