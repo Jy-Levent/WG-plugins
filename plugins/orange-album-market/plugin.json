@@ -4,9 +4,9 @@
   "id": "orange-album-market",
   "name": "创意小相册（市场标准版）",
   "author": "Orange Album contributors",
-  "version": "0.11.3",
+  "version": "0.11.4",
   "minAppVersion": "4.3.0",
-  "description": "收集绘画参考图、记分镜草稿、从日记找灵感画图。也可手动画图，或在本机确认后，把固定私聊点的画发回微信。",
+  "description": "收集参考图、记分镜草稿、从日记找灵感画图。开启固定私聊模式后，在微信发画图指令即可收图。自动功能默认关闭。",
   "entry": "plugin.js",
   "runtime": "node-full",
   "provides": {
@@ -17,7 +17,7 @@
     "task.tick@1": {
       "mode": "schedule",
       "scope": "all",
-      "intervalSeconds": 1800
+      "intervalSeconds": 15
     },
     "chat.received@1": {
       "mode": "observe",
@@ -48,7 +48,18 @@
       "chatPictureEnabled": {
         "type": "boolean",
         "title": "接收固定微信私聊的点画请求",
-        "description": "默认关闭。确认聊天目标后，收到明确画图指令只放入本地待办；管理员在本机确认才生图并发送。"
+        "description": "默认关闭。普通模式收到绘画指令只建待办；另行开启自动模式后可跳过逐单确认。"
+      },
+      "chatPictureAutoEnabled": {
+        "type": "boolean",
+        "title": "自动处理这个私聊的点画指令",
+        "description": "默认关闭。只处理固定私聊的新画图指令，按独立额度生图并发给固定联系人。宿主不提供强身份凭证。"
+      },
+      "chatPictureMonthlyLimit": {
+        "type": "string",
+        "title": "微信自动点画每月尝试上限",
+        "description": "0–200，默认 0。0 禁用微信自动点画；不占手动绘画和日记自主创作的额度。",
+        "maxLength": 3
       },
       "chatPictureTargetId": {
         "type": "string",

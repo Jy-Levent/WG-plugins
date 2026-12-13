@@ -542,6 +542,7 @@ const { withVaultLock } = __require("vault/index");
 const targetPattern = /^wxid_[a-zA-Z0-9_]{2,100}$/;
 const idPattern = /^chatpic_[a-f0-9]{24}$/;
 const maxJobs = 128;
+const AUTO_FRESH_MS = 5 * 60 * 1000;
 const phases = new Set(['pending','rendering','saved','enqueueing','queued','sending','done','failed','canceled','unconfirmed']);
 const maxBytes = 384 * 1024;
 const digest = s => crypto.createHash('sha256').update(s).digest('hex');
@@ -554,6 +555,16 @@ function createMarketChat({root,settings,clock,generate,resolveFile}) {
   const allowed=() => settings.chatPictureEnabled===true && typeof settings.chatPictureTargetId==='string'
     && targetPattern.test(settings.chatPictureTargetId);
   function readTarget() { return allowed() ? settings.chatPictureTargetId : ''; }
+  function autoEnabled() {
+    const value = settings.chatPictureMonthlyLimit;
+    return !!readTarget() && settings.chatPictureAutoEnabled === true && settings.cloudEnabled === true
+      && typeof value === 'string' && /^\d{1,3}$/.test(value) && Number(value) > 0 && Number(value) <= 200;
+  }
+  function eligible(j, target) {
+    const age = clock() - j.receivedAt;
+    return autoEnabled() && j.target === target && j.phase === 'pending' && j.autoEligible === true
+      && Number.isSafeInteger(j.receivedAt) && age >= 0 && age <= AUTO_FRESH_MS;
+  }
   async function ensure(create) {
     if(create) await fs.mkdir(folder).catch(e=>{if(e.code!=='EEXIST')throw e;});
     const st=await fs.lstat(folder);
@@ -608,7 +619,7 @@ function createMarketChat({root,settings,clock,generate,resolveFile}) {
     try{
       return await change(async jobs=>{
         if(jobs.some(j=>j.id===id)||jobs.length>=maxJobs)return {};
-        await save([{id,target,phase:'pending',prompt},...jobs]);return {};
+        await save([{id,target,phase:'pending',prompt,receivedAt:clock(),autoEligible:autoEnabled()},...jobs]);return {};
       });
     }catch{return {};}
   }
@@ -619,7 +630,7 @@ function createMarketChat({root,settings,clock,generate,resolveFile}) {
       jobs[ix]={...jobs[ix],...next};await save(jobs);return jobs[ix];
     });
   }
-  async function run(action,input,{call,signal}={}){
+  async function run(action,input,{call,signal}={},auto=false){
     try{
       const target=readTarget();
       if(!target)return failure(action,'chat_picture_disabled');
@@ -642,18 +653,18 @@ function createMarketChat({root,settings,clock,generate,resolveFile}) {
         }
         return result(action,{request:display(j)});
       }
-      if(input.confirm!==true || (input.targetId!==target) || typeof call!=='function' || signal?.aborted){
+      if((!auto && input.confirm!==true) || (auto && !autoEnabled()) || input.targetId!==target || typeof call!=='function' || signal?.aborted){
         return failure(action,'chat_picture_confirmation_required');
       }
       // Consume the local approval durably before any potentially billable generation.
       const reserved=await change(async jobs=>{
-        const ix=jobs.findIndex(j=>j.id===id&&j.target===target&&j.phase==='pending');
+        const ix=jobs.findIndex(j=>j.id===id&&j.target===target&&j.phase==='pending'&&(!auto||eligible(j,target)));
         if(ix<0)return null;
-        const old=jobs[ix];jobs[ix]={id,target,phase:'rendering'};await save(jobs);return old;
+        const old=jobs[ix];jobs[ix]={id,target,phase:'rendering',auto,receivedAt:old.receivedAt};await save(jobs);return old;
       });
       if(!reserved)return failure(action,'chat_picture_already_processed');
       let generated;
-      try{generated=await generate(reserved.prompt,signal);}
+      try{generated=await generate(reserved.prompt,signal,auto);}
       catch(err){
         await patch(id,'rendering',{phase:'failed',code:/^[a-z_]{1,64}$/.test(err?.code||'')?err.code:'generation_failed'});
         return failure(action,'generation_failed');
@@ -691,7 +702,25 @@ function createMarketChat({root,settings,clock,generate,resolveFile}) {
       return result(action,{request:display(queued||{id,phase:'unconfirmed',assetId})});
     }catch{return failure(action,'chat_picture_state_unavailable');}
   }
-  return {observe,run};
+  async function tick(call,signal) {
+    if (!autoEnabled() || typeof call!=='function' || signal?.aborted) return null;
+    const target=readTarget();
+    try {
+      const jobs=await load();
+      const active=jobs.find(j=>j.auto===true&&j.target===target&&['queued','sending'].includes(j.phase));
+      if(active){
+        const state=await run('chat.picture.status',{id:active.id},{call,signal});
+        return {action:'chat.picture.tick',status:'checked_delivery',request:state.request};
+      }
+      const pending=jobs.filter(j=>eligible(j,target)).at(-1);
+      if(!pending)return null;
+      const response=await run('chat.picture.approve',{id:pending.id,targetId:target},{call,signal},true);
+      return {action:'chat.picture.tick',status:response.request?.phase||response.code,request:response.request};
+    } catch {
+      return {action:'chat.picture.tick',status:'chat_picture_state_unavailable'};
+    }
+  }
+  return {observe,run,tick};
 }
 module.exports={createMarketChat};
 
@@ -704,7 +733,7 @@ __modules["marketConfig"] = function (module, exports, __require, require) {
 // tool.run@1 + settings + 插件数据目录。这里不引入任何本机专有调用名。
 // 配置与宿主默认值保持一致，便于与增强版共用同一套 Vault / imageProviders。
 
-const MARKET_VERSION = '0.11.3';
+const MARKET_VERSION = '0.11.4';
 const MARKET_PACKAGE = Object.freeze({
   id: 'orange-album-market',
   name: '创意小相册（市场标准版）',
@@ -741,6 +770,8 @@ const MARKET_DEFAULTS = Object.freeze({
   diaryAutoDrawEnabled: false,
   automaticMonthlyImageLimit: '0',
   chatPictureEnabled: false,
+  chatPictureAutoEnabled: false,
+  chatPictureMonthlyLimit: '0',
   chatPictureTargetId: '', 
   cloudEnabled: false,
   imageProvider: 'seedream',
@@ -765,7 +796,11 @@ const SETTING_DEFINITIONS = Object.freeze([
   { key:'automaticMonthlyImageLimit', type:'string', maxLength:9, title:'自主创作每月尝试上限',
     description:'非负整数字符串，默认 0。只统计日记自主生图，手动和私聊确认点画不占此额度。' },
   { key:'chatPictureEnabled', type:'boolean', title:'接收固定微信私聊的点画请求',
-    description:'默认关闭。确认聊天目标后，收到明确画图指令只放入本地待办；管理员在本机确认才生图并发送。' },
+    description:'默认关闭。普通模式收到绘画指令只建待办；另行开启自动模式后可跳过逐单确认。' },
+  { key:'chatPictureAutoEnabled', type:'boolean', title:'自动处理这个私聊的点画指令',
+    description:'默认关闭。只处理固定私聊的新画图指令，按独立额度生图并发给固定联系人。宿主不提供强身份凭证。' },
+  { key:'chatPictureMonthlyLimit', type:'string', maxLength:3, title:'微信自动点画每月尝试上限',
+    description:'0–200，默认 0。0 禁用微信自动点画；不占手动绘画和日记自主创作的额度。' },
   { key:'chatPictureTargetId', type:'string', maxLength:105, title:'唯一的微信私聊稳定 ID',
     description:'填写该微信联系人真实 wxid_…，不填昵称。群聊、其它会话和未确认的请求不执行。' },
   { key: 'diaryAutoInspirationEnabled', type: 'boolean', title: '允许从最新日记自动寻找灵感',
@@ -1715,16 +1750,17 @@ function createMarketService({
   }
 
   function budgetFile(bucket = 'manual') {
-    return path.join(root, bucket === 'automatic' ? 'market-auto-usage.json' : 'market-usage.json');
+    return path.join(root, bucket === 'automatic' ? 'market-auto-usage.json' : bucket === 'chat' ? 'market-chat-usage.json' : 'market-usage.json');
   }
 
   function currentMonth(bucket = 'manual') {
     const now = new Date(clock());
-    return bucket === 'automatic' ? now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2,'0') : now.toISOString().slice(0,7);
+    return bucket !== 'manual' ? now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2,'0') : now.toISOString().slice(0,7);
   }
 
   function parseLimit(bucket = 'manual') {
-    const raw = bucket === 'automatic' ? settings.automaticMonthlyImageLimit : settings.monthlyImageLimit;
+    const raw = bucket === 'automatic' ? settings.automaticMonthlyImageLimit : bucket === 'chat' ? settings.chatPictureMonthlyLimit : settings.monthlyImageLimit;
+    if (bucket === 'chat' && (typeof raw !== 'string' || !/^\d{1,3}$/.test(raw) || Number(raw)>200)) fail('chat_budget_invalid','微信自动点画每月最多 200 次。');
     const value = typeof raw === 'number' ? raw : typeof raw === 'string' ? raw.trim() : '';
     if (typeof value === 'number') {
       if (!Number.isSafeInteger(value) || value < 0) fail('budget_invalid', '每月生图上限必须是非负整数。');
@@ -1879,6 +1915,8 @@ function createMarketService({
       imageAspectRatio: typeof settings.imageAspectRatio === 'string' ? settings.imageAspectRatio : '1:1',
       subjectName: typeof settings.subjectName === 'string' ? settings.subjectName : '主角',
       primarySlot: typeof settings.primarySlot === 'string' ? settings.primarySlot : 'subject.primary.identity',
+      chatPictureAutoEnabled: settings.chatPictureAutoEnabled === true,
+      chatPictureMonthlyLimit: String(settings.chatPictureMonthlyLimit ?? '0'),
       monthlyImageLimit: typeof settings.monthlyImageLimit === 'string' ? settings.monthlyImageLimit : String(settings.monthlyImageLimit ?? '0'),
     };
   }
@@ -2433,7 +2471,7 @@ function createMarketService({
 
   const chat = createMarketChat({
     root, settings, clock,
-    generate: (prompt, signal) => actionGenerate({ confirm: true, prompt }, { signal }),
+    generate: (prompt, signal, auto) => actionGenerate({ confirm: true, prompt }, { signal, bucket: auto ? 'chat' : 'manual' }),
     async resolveFile(ref) {
       const image = await actionRetrieve({ assetId: ref.assetId });
       if (!image?.sha256Verified || image.asset?.sha256 !== ref.sha256 || image.asset?.currentVersionId !== ref.currentVersionId) {
@@ -2499,7 +2537,7 @@ function createMarketService({
   return {
     root,
     settings: settingsSummary(),
-    tick: (call, signal) => checkInspiration('inspiration.tick', {}, call, signal),
+    tick: async (call, signal) => (await chat.tick(call,signal)) || checkInspiration('inspiration.tick', {}, call, signal),
     observe: input => chat.observe(input),
     run,
     // 导出给离线测试直接注入 fetch / 时钟；正式入口只通过 run 暴露。
