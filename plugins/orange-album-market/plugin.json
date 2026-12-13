@@ -4,22 +4,63 @@
   "id": "orange-album-market",
   "name": "创意小相册（市场标准版）",
   "author": "Orange Album contributors",
-  "version": "0.11.2",
+  "version": "0.11.3",
   "minAppVersion": "4.3.0",
-  "description": "市场标准版：只使用官方公开的 tool.run@1，提供本地 Vault 素材导入、列表/读取、显式手动生图与完整性校验；默认关闭云端，不支持聊天触发、授权送达与身份批准。",
+  "description": "本地素材库与创作草稿。可选日记生图与固定私聊点画，默认关闭；发送要本机确认。不读聊天历史。详细功能见 README。",
   "entry": "plugin.js",
   "runtime": "node-full",
   "provides": {
     "tool.run@1": {
       "mode": "tool",
       "scope": "manual"
+    },
+    "task.tick@1": {
+      "mode": "schedule",
+      "scope": "all",
+      "intervalSeconds": 1800
+    },
+    "chat.received@1": {
+      "mode": "observe",
+      "scope": "all"
     }
   },
-  "calls": [],
+  "calls": [
+    "diary.read@1",
+    "model.complete@1",
+    "message.sendImage@1",
+    "message.status@1"
+  ],
   "executionTimeoutMs": 115000,
   "settingsSchema": {
     "type": "object",
     "properties": {
+      "diaryAutoDrawEnabled": {
+        "type": "boolean",
+        "title": "日记有灵感时自动生图并保存",
+        "description": "默认关闭。开启后还需开启日记灵感与云端生图并设置自主月额度；不自动发送。"
+      },
+      "automaticMonthlyImageLimit": {
+        "type": "string",
+        "title": "自主创作每月尝试上限",
+        "description": "非负整数字符串，默认 0。只统计日记自主生图，手动和私聊确认点画不占此额度。",
+        "maxLength": 9
+      },
+      "chatPictureEnabled": {
+        "type": "boolean",
+        "title": "接收固定微信私聊的点画请求",
+        "description": "默认关闭。确认聊天目标后，收到明确画图指令只放入本地待办；管理员在本机确认才生图并发送。"
+      },
+      "chatPictureTargetId": {
+        "type": "string",
+        "title": "唯一的微信私聊稳定 ID",
+        "description": "填写该微信联系人真实 wxid_…，不填昵称。群聊、其它会话和未确认的请求不执行。",
+        "maxLength": 105
+      },
+      "diaryAutoInspirationEnabled": {
+        "type": "boolean",
+        "title": "允许从最新日记自动寻找灵感",
+        "description": "默认关闭。开启后可将宿主已写好的最新日记的有限正文交给宿主文字模型（可能走云端）；每天最多一次，仅建本地草稿。"
+      },
       "cloudEnabled": {
         "type": "boolean",
         "title": "允许云端绘画",
