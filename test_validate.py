@@ -114,7 +114,24 @@ def base_theme(theme_id='example-plugin', **overrides):
         'colors': {'accent': '#6FD6C0', 'background': '#07120F', 'text': '#F2FAF7'},
         'font': {'family': 'Microsoft YaHei UI', 'scale': 1.02},
         'metrics': {'corner': 10, 'spacing': 1.0},
-        'ui': {'surfaces': [{'page': 'status', 'engine': 'html', 'entry': 'ui/page.html'}]},
+        'ui': {
+            'surfaces': [{'page': 'status', 'engine': 'html', 'entry': 'ui/page.html'}],
+            'chrome': {
+                'navigation': {'layout': 'rail', 'itemStyle': 'tile', 'showLabels': False, 'width': 84},
+                'topBar': {'style': 'floating', 'height': 64},
+                'typography': {
+                    'navigation': {'size': 13, 'weight': 600, 'lineHeight': 1.2, 'letterSpacing': 0.2},
+                    'title': {'size': 22, 'weight': 700, 'lineHeight': 1.2, 'letterSpacing': 0},
+                    'body': {'size': 14, 'weight': 400, 'lineHeight': 1.45, 'letterSpacing': 0},
+                    'control': {'size': 13, 'weight': 600, 'lineHeight': 1.2, 'letterSpacing': 0},
+                    'input': {'size': 14, 'weight': 400, 'lineHeight': 1.35, 'letterSpacing': 0},
+                },
+                'controls': {
+                    'button': {'style': 'outline', 'radius': 8, 'height': 32},
+                    'input': {'style': 'filled', 'radius': 8, 'height': 38},
+                },
+            },
+        },
     }
     theme.update(overrides)
     return theme
@@ -586,6 +603,91 @@ class V5Tests(unittest.TestCase):
         manifest = base_theme_manifest()
         theme = base_theme(colors={'background': '#FFFFFF', 'text': '#EEEEEE'})
         self.assert_rejected(manifest, json.dumps(theme).encode('utf-8'), pattern='contrast is below 4.5')
+
+    def test_theme_custom_chrome_schema_is_bounded(self):
+        manifest = base_theme_manifest()
+        surfaces = base_theme()['ui']['surfaces']
+
+        def with_chrome(chrome):
+            return base_theme(ui={'surfaces': surfaces, 'chrome': chrome})
+
+        cases = [
+            (with_chrome([]), 'ui.chrome: must be an object'),
+            (with_chrome({'unknown': {}}), 'unsupported field unknown'),
+            (with_chrome({'navigation': {'layout': 'top'}}), 'navigation.layout: invalid layout'),
+            (with_chrome({'navigation': {'itemStyle': 'card'}}), 'navigation.itemStyle: invalid item style'),
+            (with_chrome({'navigation': {'showLabels': 1}}), 'navigation.showLabels: must be a boolean'),
+            (with_chrome({'navigation': {'width': 55}}), 'navigation.width: out of range'),
+            (with_chrome({'topBar': {'style': 'glass'}}), 'topBar.style: invalid style'),
+            (with_chrome({'topBar': {'height': 39}}), 'topBar.height: out of range'),
+            (with_chrome({'typography': {'caption': {}}}), 'typography: unsupported field caption'),
+            (with_chrome({'typography': {'body': {'size': 8}}}), 'body.size: out of range'),
+            (with_chrome({'typography': {'body': {'weight': 450}}}),
+             'body.weight: must be a hundreds integer from 100 to 900'),
+            (with_chrome({'typography': {'body': {'lineHeight': 2.3}}}), 'body.lineHeight: out of range'),
+            (with_chrome({'typography': {'body': {'letterSpacing': 9}}}), 'body.letterSpacing: out of range'),
+            (with_chrome({'controls': {'link': {}}}), 'controls: unsupported field link'),
+            (with_chrome({'controls': {'button': {'style': 'underline'}}}),
+             'controls.button.style: invalid style'),
+            (with_chrome({'controls': {'input': {'style': 'ghost'}}}),
+             'controls.input.style: invalid style'),
+            (with_chrome({'controls': {'button': {'radius': 29}}}), 'controls.button.radius: out of range'),
+            (with_chrome({'controls': {'input': {'height': 73}}}), 'controls.input.height: out of range'),
+        ]
+        for theme, pattern in cases:
+            with self.subTest(pattern=pattern):
+                self.assert_rejected(manifest, json.dumps(theme).encode('utf-8'), pattern=pattern)
+
+    def test_theme_custom_chrome_accepts_all_enums_and_boundaries(self):
+        manifest = base_theme_manifest()
+        surfaces = base_theme()['ui']['surfaces']
+
+        def with_chrome(chrome):
+            return base_theme(ui={'surfaces': surfaces, 'chrome': chrome})
+
+        valid = [
+            {'navigation': {'layout': layout, 'itemStyle': style, 'showLabels': labels, 'width': width}}
+            for layout, style, labels, width in (
+                ('sidebar', 'pill', True, 56),
+                ('rail', 'tile', False, 280),
+                ('bottom', 'underline', True, 120),
+            )
+        ]
+        valid += [
+            {'topBar': {'style': style, 'height': height}}
+            for style, height in (('solid', 40), ('transparent', 100), ('floating', 64))
+        ]
+        valid += [
+            {'typography': {
+                role: {
+                    'size': size,
+                    'weight': weight,
+                    'lineHeight': line_height,
+                    'letterSpacing': letter_spacing,
+                }
+            }}
+            for role in ('navigation', 'title', 'body', 'control', 'input')
+            for size, weight, line_height, letter_spacing in (
+                (9, 100, 0.8, -2),
+                (40, 900, 2.2, 8),
+            )
+        ]
+        valid += [
+            {'controls': {
+                'button': {'style': button_style, 'radius': 0, 'height': 28},
+                'input': {'style': input_style, 'radius': 28, 'height': 72},
+            }}
+            for button_style, input_style in (
+                ('filled', 'filled'),
+                ('outline', 'outline'),
+                ('ghost', 'underline'),
+                ('text', 'filled'),
+            )
+        ]
+        for chrome in valid:
+            with self.subTest(chrome=chrome):
+                self.publish_ok(manifest, json.dumps(with_chrome(chrome)).encode('utf-8'))
+                self.assertEqual(validate(self.root), 1)
 
     # ---- wasm ABI --------------------------------------------------------
     def test_wasm_imports_are_restricted(self):

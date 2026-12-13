@@ -19,5 +19,22 @@
     "spacing": 1.0
   }
 ,
-  "ui": {"surfaces": [{"pages": ["*"], "engine": "html", "entry": "ui/page.html", "mode": "replace"}]}
+  "ui": {
+    "surfaces": [{"pages": ["*"], "engine": "html", "entry": "ui/page.html", "mode": "replace"}],
+    "chrome": {
+      "navigation": {"layout": "rail", "itemStyle": "tile", "showLabels": false, "width": 84},
+      "topBar": {"style": "floating", "height": 64},
+      "typography": {
+        "navigation": {"size": 13, "weight": 600, "lineHeight": 1.2, "letterSpacing": 0.2},
+        "title": {"size": 22, "weight": 700, "lineHeight": 1.2, "letterSpacing": 0},
+        "body": {"size": 14, "weight": 400, "lineHeight": 1.45, "letterSpacing": 0},
+        "control": {"size": 13, "weight": 600, "lineHeight": 1.2, "letterSpacing": 0},
+        "input": {"size": 14, "weight": 400, "lineHeight": 1.35, "letterSpacing": 0}
+      },
+      "controls": {
+        "button": {"style": "outline", "radius": 8, "height": 32},
+        "input": {"style": "filled", "radius": 8, "height": 38}
+      }
+    }
+  }
 }

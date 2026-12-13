@@ -69,6 +69,32 @@ test('作者指南的 JSON 清单来自当前注册表约束', () => {
   for (const name of manifest.calls) assert.ok(level.calls.includes(name));
 });
 
+test('主题 chrome 文档、示例和模板使用当前 4.5 契约', () => {
+  const exampleManifest = JSON.parse(read('examples/whale-plugin-v5/theme-minimal/plugin.json'));
+  const exampleTheme = JSON.parse(read('examples/whale-plugin-v5/theme-minimal/theme.json'));
+  const templateManifest = JSON.parse(read('scripts/skills/whale-plugin-author/assets/templates/theme/plugin.json'));
+  const templateTheme = JSON.parse(read('scripts/skills/whale-plugin-author/assets/templates/theme/theme.json'));
+  assert.equal(registry.themes.minAppVersion, '4.5.0');
+  assert.equal(exampleManifest.minAppVersion, registry.themes.minAppVersion);
+  assert.equal(templateManifest.minAppVersion, registry.themes.minAppVersion);
+  assert.ok(Object.hasOwn(exampleManifest, 'kind') && !Object.hasOwn(exampleManifest, 'level'));
+  assert.ok(Object.hasOwn(templateManifest, 'kind') && !Object.hasOwn(templateManifest, 'level'));
+  for (const theme of [exampleTheme, templateTheme]) {
+    assert.deepEqual(Object.keys(theme.ui.chrome).sort(), ['controls', 'navigation', 'topBar', 'typography']);
+    assert.deepEqual(Object.keys(theme.ui.chrome.typography).sort(),
+      ['body', 'control', 'input', 'navigation', 'title']);
+    assert.deepEqual(Object.keys(theme.ui.chrome.controls).sort(), ['button', 'input']);
+  }
+  for (const name of ['docs/authoring.md', 'scripts/skills/whale-plugin-author/references/authoring.md']) {
+    const text = read(name);
+    for (const token of ['navigation.layout', 'topBar.style', 'typography.<role>.size',
+      'controls.button.style', 'controls.input.style']) assert.ok(text.includes(token), `${name}: ${token}`);
+    assert.match(text, /minAppVersion.*4\.5\.0|4\.5\.0.*minAppVersion/);
+  }
+  assert.match(read('scripts/skills/whale-plugin-author/references/protocol.md'),
+    /不额外要求 4\.6\.0/);
+});
+
 test('打包自检不再要求先生成相同版本的 ZIP', () => {
   for (const name of ['README.md', 'AGENTS.md', 'docs/authoring.md', 'docs/submission.md', 'examples/whale-plugin-v5/README.md']) {
     for (const match of read(name).matchAll(/```(?:bash|powershell)?\n([\s\S]*?)```/g)) {

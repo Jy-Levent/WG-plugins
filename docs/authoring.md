@@ -22,7 +22,7 @@
 Copy-Item examples/whale-plugin-v5/tool-node plugins/my-tool -Recurse
 ```
 
-制作主题时复制 `scripts/skills/whale-plugin-author/assets/templates/theme`。主题清单用 `kind: "theme"`，不得写数字 `level`。制作 Wasm 时需要自己的源码、构建步骤和真实 `plugin.wasm`；已有 `plugins/group-invite-reply/` 的构建与测试可供理解 gate 行为，但它是已发布插件，不要覆盖其源码或安装包。
+制作主题时复制 `scripts/skills/whale-plugin-author/assets/templates/theme`。主题清单用 `kind: "theme"`，不得写数字 `level`；`ui.chrome` 可定制导航、顶栏、排版与按钮/输入框 token。制作 Wasm 时需要自己的源码、构建步骤和真实 `plugin.wasm`；已有 `plugins/group-invite-reply/` 的构建与测试可供理解 gate 行为，但它是已发布插件，不要覆盖其源码或安装包。
 
 4 级最小清单：
 
@@ -108,6 +108,29 @@ exports.providers = {
 - 保存时宿主会归一化取值（`9:00` → `09:00`、`#a1b2c3` → `#A1B2C3`），插件按归一化后的写法读取。
 
 代码必须消费用户保存的设置，并测试缺项、非法值和改变设置后的行为。需要系统提示词或历史时显式申请 `dataAccess` 中的 `model.prompt` / `chat.history`；不要用文件访问绕过宿主数据授权。插件 README 应包含用途、最低版本、等级、provides/calls、设置表、可复制 JSON、故障处理及未实现能力。
+
+## 主题 chrome
+
+独立主题可在 `theme.json` 的 `ui.chrome` 中声明启动器外观 token。字段均可选；未知字段、非法枚举、类型错误或越界数字会被市场静态校验拒绝。当前主题最低客户端版本仍由 `protocol.json` 的 `registry.themes.minAppVersion` 决定（4.5.0）；只有宿主正式提升主题协议版本时才同步提高。
+
+| 字段 | 类型与范围 |
+| --- | --- |
+| `navigation.layout` | `sidebar` / `rail` / `bottom` |
+| `navigation.itemStyle` | `pill` / `tile` / `underline` |
+| `navigation.showLabels` | boolean |
+| `navigation.width` | number，56–280 |
+| `topBar.style` | `solid` / `transparent` / `floating` |
+| `topBar.height` | number，40–100 |
+| `typography.<role>.size` | `role` 为 `navigation` / `title` / `body` / `control` / `input`；number，9–40 |
+| `typography.<role>.weight` | 100–900 的百位整数 |
+| `typography.<role>.lineHeight` | number，0.8–2.2 |
+| `typography.<role>.letterSpacing` | number，-2–8 |
+| `controls.button.style` | `filled` / `outline` / `ghost` / `text` |
+| `controls.input.style` | `filled` / `outline` / `underline` |
+| `controls.button.radius` / `controls.input.radius` | number，0–28 |
+| `controls.button.height` / `controls.input.height` | number，28–72 |
+
+完整示例见 `examples/whale-plugin-v5/theme-minimal/theme.json`。导航布局与控件样式不会移除宿主的危险操作确认。
 
 ## 自测与交付
 

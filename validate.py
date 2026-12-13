@@ -726,6 +726,77 @@ def _corner(value, where):
     return value
 
 
+def _theme_number(value, where, minimum, maximum):
+    check(type(value) in (int, float) and math.isfinite(value),
+          f'{where}: must be a finite number')
+    check(minimum <= value <= maximum, f'{where}: out of range')
+    return float(value)
+
+
+def _theme_object(value, where, allowed):
+    check(isinstance(value, dict), f'{where}: must be an object')
+    unknown = set(value) - allowed
+    check(not unknown, f'{where}: unsupported field {first(unknown)}')
+    return value
+
+
+def _check_theme_chrome(chrome, where):
+    _theme_object(chrome, where, {'navigation', 'topBar', 'typography', 'controls'})
+    if 'navigation' in chrome:
+        navigation = _theme_object(chrome['navigation'], f'{where}.navigation',
+                                   {'layout', 'itemStyle', 'showLabels', 'width'})
+        if 'layout' in navigation:
+            check(navigation['layout'] in {'sidebar', 'rail', 'bottom'},
+                  f'{where}.navigation.layout: invalid layout')
+        if 'itemStyle' in navigation:
+            check(navigation['itemStyle'] in {'pill', 'tile', 'underline'},
+                  f'{where}.navigation.itemStyle: invalid item style')
+        if 'showLabels' in navigation:
+            check(type(navigation['showLabels']) is bool,
+                  f'{where}.navigation.showLabels: must be a boolean')
+        if 'width' in navigation:
+            _theme_number(navigation['width'], f'{where}.navigation.width', 56, 280)
+    if 'topBar' in chrome:
+        top_bar = _theme_object(chrome['topBar'], f'{where}.topBar', {'style', 'height'})
+        if 'style' in top_bar:
+            check(top_bar['style'] in {'solid', 'transparent', 'floating'},
+                  f'{where}.topBar.style: invalid style')
+        if 'height' in top_bar:
+            _theme_number(top_bar['height'], f'{where}.topBar.height', 40, 100)
+    if 'typography' in chrome:
+        typography = _theme_object(chrome['typography'], f'{where}.typography',
+                                   {'navigation', 'title', 'body', 'control', 'input'})
+        for role, descriptor in typography.items():
+            label = f'{where}.typography.{role}'
+            descriptor = _theme_object(
+                descriptor, label, {'size', 'weight', 'lineHeight', 'letterSpacing'})
+            if 'size' in descriptor:
+                _theme_number(descriptor['size'], f'{label}.size', 9, 40)
+            if 'weight' in descriptor:
+                weight = descriptor['weight']
+                check(type(weight) is int and 100 <= weight <= 900 and weight % 100 == 0,
+                      f'{label}.weight: must be a hundreds integer from 100 to 900')
+            if 'lineHeight' in descriptor:
+                _theme_number(descriptor['lineHeight'], f'{label}.lineHeight', 0.8, 2.2)
+            if 'letterSpacing' in descriptor:
+                _theme_number(descriptor['letterSpacing'], f'{label}.letterSpacing', -2, 8)
+    if 'controls' in chrome:
+        controls = _theme_object(chrome['controls'], f'{where}.controls', {'button', 'input'})
+        for control, styles in (
+            ('button', {'filled', 'outline', 'ghost', 'text'}),
+            ('input', {'filled', 'outline', 'underline'}),
+        ):
+            label = f'{where}.controls.{control}'
+            descriptor = _theme_object(controls[control], label, {'style', 'radius', 'height'}) \
+                if control in controls else {}
+            if 'style' in descriptor:
+                check(descriptor['style'] in styles, f'{label}.style: invalid style')
+            if 'radius' in descriptor:
+                _theme_number(descriptor['radius'], f'{label}.radius', 0, 28)
+            if 'height' in descriptor:
+                _theme_number(descriptor['height'], f'{label}.height', 28, 72)
+
+
 def _luminance(hex_color):
     channels = [int(hex_color[index:index + 2], 16) / 255 for index in (1, 3, 5)]
     linear = [channel / 12.92 if channel <= 0.03928 else ((channel + 0.055) / 1.055) ** 2.4
@@ -816,23 +887,29 @@ def check_theme(raw, manifest_id, where):
         if 'opacity' in bg: check(type(bg['opacity']) in (int, float) and 0 <= bg['opacity'] <= 1, f'{where}.background.opacity: out of range')
     if 'ui' in theme:
         ui = theme['ui']
-        check(isinstance(ui, dict) and set(ui) == {'surfaces'} and isinstance(ui['surfaces'], list)
-              and 1 <= len(ui['surfaces']) <= 10, f'{where}.ui: must contain 1–10 surfaces')
-        seen = set()
-        pages = {'status', 'persona', 'stickers', 'voice', 'moments', 'reminders', 'bridge', 'diagnostics', 'plugins', 'settings'}
-        for i, surface in enumerate(ui['surfaces']):
-            label = f'{where}.ui.surfaces[{i}]'
-            check(isinstance(surface, dict) and set(surface) <= {'page', 'pages', 'engine', 'entry', 'script', 'class', 'mode'}, f'{label}: invalid fields')
-            targets = surface.get('pages', [surface.get('page')])
-            check(isinstance(targets, list) and targets and all(x == '*' or x in pages for x in targets), f'{label}: invalid page target')
-            check(not seen.intersection(targets) and not ('*' in seen or '*' in targets and seen), f'{label}: duplicate page target')
-            seen.update(targets)
-            check(surface.get('engine', 'widget') in {'widget', 'html', 'dart'}, f'{label}: unsupported engine')
-            check(surface.get('mode', 'replace') in {'replace', 'overlay'}, f'{label}: invalid mode')
-            add_asset(surface.get('entry'), f'{label}.entry')
-            if 'script' in surface: add_asset(surface['script'], f'{label}.script')
-            if surface.get('engine') == 'html':
-                check(Path(surface['entry']).suffix.lower() in {'.html', '.htm'}, f'{label}.entry: must be HTML')
+        _theme_object(ui, f'{where}.ui', {'surfaces', 'chrome'})
+        check('surfaces' in ui or 'chrome' in ui, f'{where}.ui: must declare surfaces or chrome')
+        if 'surfaces' in ui:
+            surfaces = ui['surfaces']
+            check(isinstance(surfaces, list) and 1 <= len(surfaces) <= 10,
+                  f'{where}.ui.surfaces: must contain 1–10 surfaces')
+            seen = set()
+            pages = {'status', 'persona', 'stickers', 'voice', 'moments', 'reminders', 'bridge', 'diagnostics', 'plugins', 'settings'}
+            for i, surface in enumerate(surfaces):
+                label = f'{where}.ui.surfaces[{i}]'
+                check(isinstance(surface, dict) and set(surface) <= {'page', 'pages', 'engine', 'entry', 'script', 'class', 'mode'}, f'{label}: invalid fields')
+                targets = surface.get('pages', [surface.get('page')])
+                check(isinstance(targets, list) and targets and all(x == '*' or x in pages for x in targets), f'{label}: invalid page target')
+                check(not seen.intersection(targets) and not ('*' in seen or '*' in targets and seen), f'{label}: duplicate page target')
+                seen.update(targets)
+                check(surface.get('engine', 'widget') in {'widget', 'html', 'dart'}, f'{label}: unsupported engine')
+                check(surface.get('mode', 'replace') in {'replace', 'overlay'}, f'{label}: invalid mode')
+                add_asset(surface.get('entry'), f'{label}.entry')
+                if 'script' in surface: add_asset(surface['script'], f'{label}.script')
+                if surface.get('engine') == 'html':
+                    check(Path(surface['entry']).suffix.lower() in {'.html', '.htm'}, f'{label}.entry: must be HTML')
+        if 'chrome' in ui:
+            _check_theme_chrome(ui['chrome'], f'{where}.ui.chrome')
     visual = bool(colors) or bool(font) or bool(metrics) or bool(dialog)
     check(assets, f'{where}: theme must include a background or page surface resource')
     if len(colors.get('text', '')) == 7 and len(colors.get('background', '')) == 7:

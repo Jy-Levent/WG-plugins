@@ -24,7 +24,11 @@ assert.equal(select({kind:'text-tool',unsupportedNeeds:['custom launcher sidebar
 assert.equal(select({kind:'text-tool',calls:['message.submit@1']}).needsSourceInvestigation,true);
 const optional=select({kind:'text-tool',optional:{systemNeeds:['network']}});assert.equal(optional.level,2);assert.equal(optional.withOptional.level,4);assert.equal(optional.optionalTradeoff,true);
 assert.throws(()=>select({kind:'chat'}));assert.throws(()=>select({kind:'text-tool',compilerMissing:true}));
-const themeProject=path.join(temp,'theme-project');run(cli,['init',themeProject,'theme']);run(path.join(themeProject,'test.js'));for(const command of ['validate','test','market-check'])run(cli,[command,themeProject]);const themeZip=path.join(temp,'theme-project.zip');run(cli,['pack',themeProject,'--out',themeZip]);run(cli,['validate',themeZip]);assert.equal(JSON.parse(run(cli,['trial',themeZip]).stdout).kind,'theme');checks++;
+const themeProject=path.join(temp,'theme-project');run(cli,['init',themeProject,'theme']);run(path.join(themeProject,'test.js'));for(const command of ['validate','test','market-check'])run(cli,[command,themeProject]);
+const themeFile=path.join(themeProject,'theme.json'),themeOriginal=fs.readFileSync(themeFile),themeDocument=JSON.parse(themeOriginal);
+assert.equal(themeDocument.ui.chrome.navigation.layout,'rail');assert.equal(themeDocument.ui.chrome.controls.input.style,'filled');checks+=2;
+themeDocument.ui.chrome.navigation.width=55;fs.writeFileSync(themeFile,JSON.stringify(themeDocument));run(cli,['market-check',themeProject],false);fs.writeFileSync(themeFile,themeOriginal);
+const themeZip=path.join(temp,'theme-project.zip');run(cli,['pack',themeProject,'--out',themeZip]);run(cli,['validate',themeZip]);assert.equal(JSON.parse(run(cli,['trial',themeZip]).stdout).kind,'theme');checks++;
 for(let level=1;level<=4;level++){
  const project=path.join(temp,'level-'+level);run(cli,['init',project,String(level)]);run(cli,['init',project,String(level)],false);
  const marketFile=path.join(project,'market.json'),marketConfig=JSON.parse(fs.readFileSync(marketFile,'utf8'));

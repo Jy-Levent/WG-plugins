@@ -80,11 +80,13 @@
 - `version` / `minAppVersion` / `maxAppVersion` 为三段或四段数字版本。只写 minAppVersion 表示跟随该代次的更新，不要求每个补丁都改包；只在确认更高版本不兼容时设 maxAppVersion，或用 appCompatibility 按代次列范围，不臆造上限。
 ### 独立主题包（`kind: "theme"`）
 
-主题是全局 UI 包，不属于数字等级。`theme.json` 保留颜色、字体、间距、圆角和对话框 token，并支持 `background` 动态/静态壁纸及 `ui.surfaces` 页面覆盖。页面 `pages: ["*"]` 可覆盖 status、persona、stickers、voice、moments、reminders、bridge、diagnostics、plugins、settings。
+主题是全局 UI 包，不属于数字等级。`theme.json` 保留颜色、字体、间距、圆角和对话框 token，并支持 `background` 动态/静态壁纸、`ui.surfaces` 页面覆盖及 `ui.chrome` 启动器外观。页面 `pages: ["*"]` 可覆盖 status、persona、stickers、voice、moments、reminders、bridge、diagnostics、plugins、settings。当前主题最低版本仍是 `registry.themes.minAppVersion`（4.5.0）。
+
+`ui.chrome` 字段均可选，未知字段拒绝。`navigation` 支持 `layout: sidebar|rail|bottom`、`itemStyle: pill|tile|underline`、`showLabels` boolean、`width` 56–280；`topBar` 支持 `style: solid|transparent|floating`、`height` 40–100。`typography` 仅允许 `navigation` / `title` / `body` / `control` / `input` 角色，每项可写 `size` 9–40、100–900 的百位整数 `weight`、`lineHeight` 0.8–2.2、`letterSpacing` -2–8。`controls.button.style` 为 `filled|outline|ghost|text`，`controls.input.style` 为 `filled|outline|underline`；两者 `radius` 0–28、`height` 28–72。
 
 主题清单固定 `entry: "theme.json"`、`runtime: "theme-runtime"`，不得写 `level`、`provides`、`calls`、`settingsSchema`、`dataAccess` 或 Agent/Node 执行字段。包除 `plugin.json`、`theme.json` 外只含入口引用的 `background/` 或 `ui/` 文件；路径必须安全、资源必须完整且无未声明文件。详细 schema 与资源限制见 `protocol.json` 及宿主 `launcher_flutter/docs/theme-packages.md`。
 
-`background.image` 与 `background.html` 二选一；HTML 可配 `script` 实现动态壁纸。页面引擎为 `widget`、`dart`、`html`，`replace` / `overlay` 只作用于页面主体；宿主保留导航与危险操作确认。HTML/JS 是可执行数据，客户端隔离 WebView；可信市场门禁只静态校验，绝不执行候选 HTML/JS。
+`background.image` 与 `background.html` 二选一；HTML 可配 `script` 实现动态壁纸。页面引擎为 `widget`、`dart`、`html`，`replace` / `overlay` 只作用于页面主体；主题可改导航外观，但宿主仍保留危险操作确认。HTML/JS 是可执行数据，客户端隔离 WebView；可信市场门禁只静态校验，绝不执行候选 HTML/JS。
 
 旧 `level: 0`、`theme-data` 和 `level: 1 + theme-runtime` 一律拒绝，不做兼容迁移。当前市场没有已发布的 0 级主题包需要转换。
 
@@ -753,6 +755,6 @@ node <skill>/scripts/author.js trial <ZIP>
 
 ## 9. 旧启动器兼容
 
-- 主题要求 4.5.0 及以上；旧 0 级和数字等级伪装主题清单不兼容，升级协议后拒绝旧清单，不自动迁移。
+- 主题要求 4.5.0 及以上；`ui.chrome` 属于当前 4.5.0 主题契约，不额外要求 4.6.0。旧 0 级和数字等级伪装主题清单不兼容，升级协议后拒绝旧清单，不自动迁移。
 - 页级样式 `launcher-pages.json` 只由启动器读取，旧启动器忽略该文件，默认外观与顺序不受影响。
 - 新启动器仍能读入旧格式 `launcher-theme.json`。迁移后的快照包含插件 ID，旧启动器无法读取这一新格式。
