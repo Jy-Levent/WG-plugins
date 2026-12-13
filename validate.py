@@ -56,6 +56,22 @@ THEME_DIALOG_KEYS = {'surface', 'border', 'corner'}
 THEME_LIMIT = 64 * 1024
 THEME_SCALE = (0.85, 1.15)
 THEME_CORNER = (0, 24)
+THEME_NAVIGATION_PAGES = {
+    'status', 'persona', 'stickers', 'voice', 'moments',
+    'reminders', 'bridge', 'diagnostics', 'plugins', 'settings',
+}
+THEME_NAVIGATION_ICONS = {
+    'dashboard', 'person', 'stickers', 'voice', 'moments',
+    'reminders', 'bridge', 'diagnostics', 'plugins', 'settings',
+}
+THEME_NAVIGATION_GROUPS = {'workspace', 'connection', 'system'}
+THEME_BRAND_ICONS = {'wave', 'water', 'star', 'heart', 'sparkle', 'leaf', 'whale'}
+THEME_TOP_BAR_ACTIONS = {'announcement', 'theme', 'settings', 'restart', 'power'}
+THEME_TYPOGRAPHY_ROLES = {
+    'navigation', 'title', 'body', 'control', 'input', 'caption', 'label',
+    'value', 'dialog', 'code', 'table', 'menu', 'tooltip', 'brand',
+    'navigationGroup', 'icon',
+}
 # 与宿主 launcher/PluginMarket.cs::AfdianPersonalPage 一致：只认 afdian.com。
 AFDIAN_HOSTS = {'afdian.com'}
 HEX_COLOR = re.compile(r'#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\Z')
@@ -740,11 +756,19 @@ def _theme_object(value, where, allowed):
     return value
 
 
+def _theme_string(value, where, minimum, maximum):
+    check(isinstance(value, str), f'{where}: must be a string')
+    check(minimum <= len(value) <= maximum,
+          f'{where}: must be {minimum}-{maximum} characters')
+    return value
+
+
 def _check_theme_chrome(chrome, where):
     _theme_object(chrome, where, {'navigation', 'topBar', 'typography', 'controls'})
     if 'navigation' in chrome:
         navigation = _theme_object(chrome['navigation'], f'{where}.navigation',
-                                   {'layout', 'itemStyle', 'showLabels', 'width'})
+                                   {'layout', 'itemStyle', 'showLabels', 'width',
+                                    'labels', 'icons', 'groupLabels'})
         if 'layout' in navigation:
             check(navigation['layout'] in {'sidebar', 'rail', 'bottom'},
                   f'{where}.navigation.layout: invalid layout')
@@ -756,16 +780,55 @@ def _check_theme_chrome(chrome, where):
                   f'{where}.navigation.showLabels: must be a boolean')
         if 'width' in navigation:
             _theme_number(navigation['width'], f'{where}.navigation.width', 56, 280)
+        if 'labels' in navigation:
+            labels = _theme_object(navigation['labels'], f'{where}.navigation.labels',
+                                   THEME_NAVIGATION_PAGES)
+            for page, value in labels.items():
+                _theme_string(value, f'{where}.navigation.labels.{page}', 1, 24)
+        if 'icons' in navigation:
+            icons = _theme_object(navigation['icons'], f'{where}.navigation.icons',
+                                  THEME_NAVIGATION_PAGES)
+            for page, value in icons.items():
+                check(isinstance(value, str) and value in THEME_NAVIGATION_ICONS,
+                      f'{where}.navigation.icons.{page}: invalid icon')
+        if 'groupLabels' in navigation:
+            group_labels = _theme_object(
+                navigation['groupLabels'], f'{where}.navigation.groupLabels',
+                THEME_NAVIGATION_GROUPS)
+            for group, value in group_labels.items():
+                check(isinstance(value, str),
+                      f'{where}.navigation.groupLabels.{group}: must be a string')
     if 'topBar' in chrome:
-        top_bar = _theme_object(chrome['topBar'], f'{where}.topBar', {'style', 'height'})
+        top_bar = _theme_object(
+            chrome['topBar'], f'{where}.topBar',
+            {'style', 'height', 'brandTitle', 'brandIcon', 'showVersion',
+             'showStatus', 'actions'})
         if 'style' in top_bar:
             check(top_bar['style'] in {'solid', 'transparent', 'floating'},
                   f'{where}.topBar.style: invalid style')
         if 'height' in top_bar:
             _theme_number(top_bar['height'], f'{where}.topBar.height', 40, 100)
+        if 'brandTitle' in top_bar:
+            _theme_string(top_bar['brandTitle'], f'{where}.topBar.brandTitle', 0, 30)
+        if 'brandIcon' in top_bar:
+            check(isinstance(top_bar['brandIcon'], str)
+                  and top_bar['brandIcon'] in THEME_BRAND_ICONS,
+                  f'{where}.topBar.brandIcon: invalid brand icon')
+        for field in ('showVersion', 'showStatus'):
+            if field in top_bar:
+                check(type(top_bar[field]) is bool,
+                      f'{where}.topBar.{field}: must be a boolean')
+        if 'actions' in top_bar:
+            actions = top_bar['actions']
+            check(isinstance(actions, list), f'{where}.topBar.actions: must be an array')
+            check(all(isinstance(action, str) and action in THEME_TOP_BAR_ACTIONS
+                      for action in actions),
+                  f'{where}.topBar.actions: invalid action')
+            check(len(actions) == len(set(actions)),
+                  f'{where}.topBar.actions: actions must be unique')
     if 'typography' in chrome:
         typography = _theme_object(chrome['typography'], f'{where}.typography',
-                                   {'navigation', 'title', 'body', 'control', 'input'})
+                                   THEME_TYPOGRAPHY_ROLES)
         for role, descriptor in typography.items():
             label = f'{where}.typography.{role}'
             descriptor = _theme_object(
@@ -781,20 +844,50 @@ def _check_theme_chrome(chrome, where):
             if 'letterSpacing' in descriptor:
                 _theme_number(descriptor['letterSpacing'], f'{label}.letterSpacing', -2, 8)
     if 'controls' in chrome:
-        controls = _theme_object(chrome['controls'], f'{where}.controls', {'button', 'input'})
-        for control, styles in (
-            ('button', {'filled', 'outline', 'ghost', 'text'}),
-            ('input', {'filled', 'outline', 'underline'}),
+        controls = _theme_object(
+            chrome['controls'], f'{where}.controls',
+            {'button', 'input', 'checkbox', 'dropdown', 'slider', 'chip',
+             'switch', 'progress'})
+        for control, fields, styles in (
+            ('button', {'style', 'radius', 'height'}, {'filled', 'outline', 'ghost', 'text'}),
+            ('input', {'style', 'radius', 'height'}, {'filled', 'outline', 'underline'}),
+            ('checkbox', {'size', 'radius', 'gap'}, None),
+            ('dropdown', {'height', 'radius', 'padding'}, None),
+            ('slider', {'trackHeight', 'thumbRadius'}, None),
+            ('chip', {'height', 'radius'}, None),
+            ('switch', {'padding', 'tapTarget'}, None),
+            ('progress', {'thickness', 'radius'}, None),
         ):
             label = f'{where}.controls.{control}'
-            descriptor = _theme_object(controls[control], label, {'style', 'radius', 'height'}) \
+            descriptor = _theme_object(controls[control], label, fields) \
                 if control in controls else {}
-            if 'style' in descriptor:
+            if styles is not None and 'style' in descriptor:
                 check(descriptor['style'] in styles, f'{label}.style: invalid style')
             if 'radius' in descriptor:
-                _theme_number(descriptor['radius'], f'{label}.radius', 0, 28)
+                maximum = 12 if control in {'checkbox', 'progress'} \
+                    else 24 if control == 'chip' else 28
+                _theme_number(descriptor['radius'], f'{label}.radius', 0, maximum)
             if 'height' in descriptor:
-                _theme_number(descriptor['height'], f'{label}.height', 28, 72)
+                minimum = 24 if control == 'chip' else 28
+                maximum = 48 if control == 'chip' else 72
+                _theme_number(descriptor['height'], f'{label}.height', minimum, maximum)
+            if 'size' in descriptor:
+                _theme_number(descriptor['size'], f'{label}.size', 12, 28)
+            if 'gap' in descriptor:
+                _theme_number(descriptor['gap'], f'{label}.gap', 2, 20)
+            if 'padding' in descriptor:
+                minimum, maximum = (0, 16) if control == 'switch' else (4, 24)
+                _theme_number(descriptor['padding'], f'{label}.padding', minimum, maximum)
+            if 'trackHeight' in descriptor:
+                _theme_number(descriptor['trackHeight'], f'{label}.trackHeight', 2, 12)
+            if 'thumbRadius' in descriptor:
+                _theme_number(descriptor['thumbRadius'], f'{label}.thumbRadius', 6, 18)
+            if 'tapTarget' in descriptor:
+                check(isinstance(descriptor['tapTarget'], str)
+                      and descriptor['tapTarget'] in {'shrink', 'padded'},
+                      f'{label}.tapTarget: invalid tap target')
+            if 'thickness' in descriptor:
+                _theme_number(descriptor['thickness'], f'{label}.thickness', 1, 12)
 
 
 def _luminance(hex_color):

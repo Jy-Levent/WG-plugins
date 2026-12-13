@@ -26,8 +26,10 @@ const optional=select({kind:'text-tool',optional:{systemNeeds:['network']}});ass
 assert.throws(()=>select({kind:'chat'}));assert.throws(()=>select({kind:'text-tool',compilerMissing:true}));
 const themeProject=path.join(temp,'theme-project');run(cli,['init',themeProject,'theme']);run(path.join(themeProject,'test.js'));for(const command of ['validate','test','market-check'])run(cli,[command,themeProject]);
 const themeFile=path.join(themeProject,'theme.json'),themeOriginal=fs.readFileSync(themeFile),themeDocument=JSON.parse(themeOriginal);
-assert.equal(themeDocument.ui.chrome.navigation.layout,'rail');assert.equal(themeDocument.ui.chrome.controls.input.style,'filled');checks+=2;
-themeDocument.ui.chrome.navigation.width=55;fs.writeFileSync(themeFile,JSON.stringify(themeDocument));run(cli,['market-check',themeProject],false);fs.writeFileSync(themeFile,themeOriginal);
+assert.equal(themeDocument.ui.chrome.navigation.layout,'rail');assert.equal(themeDocument.ui.chrome.navigation.icons.persona,'person');assert.equal(themeDocument.ui.chrome.topBar.brandIcon,'whale');assert.equal(themeDocument.ui.chrome.typography.caption.weight,400);assert.equal(themeDocument.ui.chrome.typography.icon.size,18);assert.equal(themeDocument.ui.chrome.controls.input.style,'filled');assert.equal(themeDocument.ui.chrome.controls.slider.thumbRadius,10);assert.equal(themeDocument.ui.chrome.controls.switch.tapTarget,'padded');assert.equal(themeDocument.ui.chrome.controls.progress.thickness,4);checks+=9;
+themeDocument.ui.chrome.navigation.width=55;fs.writeFileSync(themeFile,JSON.stringify(themeDocument));run(cli,['market-check',themeProject],false);
+themeDocument.ui.chrome.navigation.width=84;themeDocument.ui.chrome.navigation.icons.persona='home';fs.writeFileSync(themeFile,JSON.stringify(themeDocument));run(cli,['market-check',themeProject],false);
+themeDocument.ui.chrome.navigation.icons.persona='person';themeDocument.ui.chrome.topBar.actions=['theme','theme'];fs.writeFileSync(themeFile,JSON.stringify(themeDocument));run(cli,['market-check',themeProject],false);fs.writeFileSync(themeFile,themeOriginal);
 const themeZip=path.join(temp,'theme-project.zip');run(cli,['pack',themeProject,'--out',themeZip]);run(cli,['validate',themeZip]);assert.equal(JSON.parse(run(cli,['trial',themeZip]).stdout).kind,'theme');checks++;
 for(let level=1;level<=4;level++){
  const project=path.join(temp,'level-'+level);run(cli,['init',project,String(level)]);run(cli,['init',project,String(level)],false);

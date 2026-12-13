@@ -82,7 +82,11 @@
 
 主题是全局 UI 包，不属于数字等级。`theme.json` 保留颜色、字体、间距、圆角和对话框 token，并支持 `background` 动态/静态壁纸、`ui.surfaces` 页面覆盖及 `ui.chrome` 启动器外观。页面 `pages: ["*"]` 可覆盖 status、persona、stickers、voice、moments、reminders、bridge、diagnostics、plugins、settings。当前主题最低版本仍是 `registry.themes.minAppVersion`（4.5.0）。
 
-`ui.chrome` 字段均可选，未知字段拒绝。`navigation` 支持 `layout: sidebar|rail|bottom`、`itemStyle: pill|tile|underline`、`showLabels` boolean、`width` 56–280；`topBar` 支持 `style: solid|transparent|floating`、`height` 40–100。`typography` 仅允许 `navigation` / `title` / `body` / `control` / `input` 角色，每项可写 `size` 9–40、100–900 的百位整数 `weight`、`lineHeight` 0.8–2.2、`letterSpacing` -2–8。`controls.button.style` 为 `filled|outline|ghost|text`，`controls.input.style` 为 `filled|outline|underline`；两者 `radius` 0–28、`height` 28–72。
+`ui.chrome` 字段均可选，未知字段拒绝。`navigation` 支持 `layout: sidebar|rail|bottom`、`itemStyle: pill|tile|underline`、`showLabels` boolean、`width` 56–280；`labels` 与 `icons` 的键仅允许 status/persona/stickers/voice/moments/reminders/bridge/diagnostics/plugins/settings，标签值 1–24 字符，图标值为 dashboard/person/stickers/voice/moments/reminders/bridge/diagnostics/plugins/settings；`groupLabels` 仅允许 workspace/connection/system 字符串。
+
+`topBar` 支持 `style: solid|transparent|floating`、`height` 40–100、`brandTitle` 0–30 字符、`brandIcon: wave|water|star|heart|sparkle|leaf|whale`、`showVersion`/`showStatus` boolean，以及唯一 `actions` 数组（announcement/theme/settings/restart/power）；省略 actions 时使用宿主默认顺序。
+
+`typography` 允许 `navigation` / `title` / `body` / `control` / `input` / `caption` / `label` / `value` / `dialog` / `code` / `table` / `menu` / `tooltip` / `brand` / `navigationGroup` / `icon` 角色，每项可写 `size` 9–40、100–900 的百位整数 `weight`、`lineHeight` 0.8–2.2、`letterSpacing` -2–8；`icon` 用于导航/顶栏 glyph 尺寸。`controls.button.style` 为 `filled|outline|ghost|text`，`controls.input.style` 为 `filled|outline|underline`；button/input `radius` 0–28、button `height` 28–72。`controls.input.height` 为 28–72，严格固定所有单行输入框高度；多行输入框保留内容自适应高度，不受该值约束。`checkbox` 支持 `size` 12–28、`radius` 0–12、`gap` 2–20；`dropdown` 支持 `height` 28–72、`radius` 0–28、`padding` 4–24；`slider` 支持 `trackHeight` 2–12、`thumbRadius` 6–18；`chip` 支持 `height` 24–48、`radius` 0–24；`switch` 支持 `padding` 0–16、`tapTarget: shrink|padded`；`progress` 支持 `thickness` 1–12、`radius` 0–12。
 
 主题清单固定 `entry: "theme.json"`、`runtime: "theme-runtime"`，不得写 `level`、`provides`、`calls`、`settingsSchema`、`dataAccess` 或 Agent/Node 执行字段。包除 `plugin.json`、`theme.json` 外只含入口引用的 `background/` 或 `ui/` 文件；路径必须安全、资源必须完整且无未声明文件。详细 schema 与资源限制见 `protocol.json` 及宿主 `launcher_flutter/docs/theme-packages.md`。
 

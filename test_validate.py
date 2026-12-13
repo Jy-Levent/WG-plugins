@@ -117,18 +117,55 @@ def base_theme(theme_id='example-plugin', **overrides):
         'ui': {
             'surfaces': [{'page': 'status', 'engine': 'html', 'entry': 'ui/page.html'}],
             'chrome': {
-                'navigation': {'layout': 'rail', 'itemStyle': 'tile', 'showLabels': False, 'width': 84},
-                'topBar': {'style': 'floating', 'height': 64},
+                'navigation': {
+                    'layout': 'rail',
+                    'itemStyle': 'tile',
+                    'showLabels': False,
+                    'width': 84,
+                    'labels': {'status': '状态', 'persona': '人设'},
+                    'icons': {'status': 'dashboard', 'persona': 'person'},
+                    'groupLabels': {
+                        'workspace': '工作区',
+                        'connection': '连接',
+                        'system': '系统',
+                    },
+                },
+                'topBar': {
+                    'style': 'floating',
+                    'height': 64,
+                    'brandTitle': '鲸鲸',
+                    'brandIcon': 'whale',
+                    'showVersion': True,
+                    'showStatus': True,
+                    'actions': ['announcement', 'theme', 'settings'],
+                },
                 'typography': {
                     'navigation': {'size': 13, 'weight': 600, 'lineHeight': 1.2, 'letterSpacing': 0.2},
                     'title': {'size': 22, 'weight': 700, 'lineHeight': 1.2, 'letterSpacing': 0},
                     'body': {'size': 14, 'weight': 400, 'lineHeight': 1.45, 'letterSpacing': 0},
                     'control': {'size': 13, 'weight': 600, 'lineHeight': 1.2, 'letterSpacing': 0},
                     'input': {'size': 14, 'weight': 400, 'lineHeight': 1.35, 'letterSpacing': 0},
+                    'caption': {'size': 12, 'weight': 400, 'lineHeight': 1.3, 'letterSpacing': 0},
+                    'label': {'size': 13, 'weight': 600, 'lineHeight': 1.2, 'letterSpacing': 0},
+                    'value': {'size': 14, 'weight': 400, 'lineHeight': 1.35, 'letterSpacing': 0},
+                    'dialog': {'size': 18, 'weight': 600, 'lineHeight': 1.3, 'letterSpacing': 0},
+                    'code': {'size': 13, 'weight': 400, 'lineHeight': 1.4, 'letterSpacing': 0},
+                    'table': {'size': 13, 'weight': 400, 'lineHeight': 1.3, 'letterSpacing': 0},
+                    'menu': {'size': 13, 'weight': 500, 'lineHeight': 1.3, 'letterSpacing': 0},
+                    'tooltip': {'size': 12, 'weight': 400, 'lineHeight': 1.3, 'letterSpacing': 0},
+                    'brand': {'size': 20, 'weight': 700, 'lineHeight': 1.2, 'letterSpacing': 0},
+                    'navigationGroup': {'size': 12, 'weight': 600, 'lineHeight': 1.2, 'letterSpacing': 0.2},
+                    'icon': {'size': 18},
                 },
                 'controls': {
                     'button': {'style': 'outline', 'radius': 8, 'height': 32},
                     'input': {'style': 'filled', 'radius': 8, 'height': 38},
+                    'checkbox': {'size': 18, 'radius': 6, 'gap': 8},
+                    'dropdown': {'height': 38, 'radius': 8, 'padding': 12},
+                    'slider': {'trackHeight': 4, 'thumbRadius': 10},
+                    'chip': {'height': 28, 'radius': 14},
+                    'switch': {'padding': 6, 'tapTarget': 'padded'},
+                    'progress': {'thickness': 4, 'radius': 6},
                 },
             },
         },
@@ -618,9 +655,45 @@ class V5Tests(unittest.TestCase):
             (with_chrome({'navigation': {'itemStyle': 'card'}}), 'navigation.itemStyle: invalid item style'),
             (with_chrome({'navigation': {'showLabels': 1}}), 'navigation.showLabels: must be a boolean'),
             (with_chrome({'navigation': {'width': 55}}), 'navigation.width: out of range'),
+            (with_chrome({'navigation': {'labels': []}}), 'navigation.labels: must be an object'),
+            (with_chrome({'navigation': {'labels': {'home': '首页'}}}), 'unsupported field home'),
+            (with_chrome({'navigation': {'labels': {'status': ''}}}),
+             'navigation.labels.status: must be 1-24 characters'),
+            (with_chrome({'navigation': {'labels': {'status': 'x' * 25}}}),
+             'navigation.labels.status: must be 1-24 characters'),
+            (with_chrome({'navigation': {'labels': {'status': 1}}}),
+             'navigation.labels.status: must be a string'),
+            (with_chrome({'navigation': {'icons': {'home': 'dashboard'}}}),
+             'unsupported field home'),
+            (with_chrome({'navigation': {'icons': {'status': 'home'}}}),
+             'navigation.icons.status: invalid icon'),
+            (with_chrome({'navigation': {'icons': {'status': 1}}}),
+             'navigation.icons.status: invalid icon'),
+            (with_chrome({'navigation': {'groupLabels': {'other': '其他'}}}),
+             'unsupported field other'),
+            (with_chrome({'navigation': {'groupLabels': {'workspace': 1}}}),
+             'navigation.groupLabels.workspace: must be a string'),
             (with_chrome({'topBar': {'style': 'glass'}}), 'topBar.style: invalid style'),
             (with_chrome({'topBar': {'height': 39}}), 'topBar.height: out of range'),
-            (with_chrome({'typography': {'caption': {}}}), 'typography: unsupported field caption'),
+            (with_chrome({'topBar': {'brandTitle': 'x' * 31}}),
+             'topBar.brandTitle: must be 0-30 characters'),
+            (with_chrome({'topBar': {'brandTitle': 1}}),
+             'topBar.brandTitle: must be a string'),
+            (with_chrome({'topBar': {'brandIcon': 'crown'}}),
+             'topBar.brandIcon: invalid brand icon'),
+            (with_chrome({'topBar': {'brandIcon': 1}}),
+             'topBar.brandIcon: invalid brand icon'),
+            (with_chrome({'topBar': {'showVersion': 1}}),
+             'topBar.showVersion: must be a boolean'),
+            (with_chrome({'topBar': {'showStatus': 1}}),
+             'topBar.showStatus: must be a boolean'),
+            (with_chrome({'topBar': {'actions': {}}}),
+             'topBar.actions: must be an array'),
+            (with_chrome({'topBar': {'actions': ['unknown']}}),
+             'topBar.actions: invalid action'),
+            (with_chrome({'topBar': {'actions': ['theme', 'theme']}}),
+             'topBar.actions: actions must be unique'),
+            (with_chrome({'typography': {'footer': {}}}), 'typography: unsupported field footer'),
             (with_chrome({'typography': {'body': {'size': 8}}}), 'body.size: out of range'),
             (with_chrome({'typography': {'body': {'weight': 450}}}),
              'body.weight: must be a hundreds integer from 100 to 900'),
@@ -633,6 +706,48 @@ class V5Tests(unittest.TestCase):
              'controls.input.style: invalid style'),
             (with_chrome({'controls': {'button': {'radius': 29}}}), 'controls.button.radius: out of range'),
             (with_chrome({'controls': {'input': {'height': 73}}}), 'controls.input.height: out of range'),
+            (with_chrome({'controls': {'checkbox': {'height': 28}}}),
+             'controls.checkbox: unsupported field height'),
+            (with_chrome({'controls': {'checkbox': {'size': 11}}}),
+             'controls.checkbox.size: out of range'),
+            (with_chrome({'controls': {'checkbox': {'radius': 13}}}),
+             'controls.checkbox.radius: out of range'),
+            (with_chrome({'controls': {'checkbox': {'gap': 21}}}),
+             'controls.checkbox.gap: out of range'),
+            (with_chrome({'controls': {'dropdown': {'padding': 3}}}),
+             'controls.dropdown.padding: out of range'),
+            (with_chrome({'controls': {'dropdown': {'height': 27}}}),
+             'controls.dropdown.height: out of range'),
+            (with_chrome({'controls': {'dropdown': {'radius': 29}}}),
+             'controls.dropdown.radius: out of range'),
+            (with_chrome({'controls': {'slider': {'trackHeight': 1}}}),
+             'controls.slider.trackHeight: out of range'),
+            (with_chrome({'controls': {'slider': {'thumbRadius': 19}}}),
+             'controls.slider.thumbRadius: out of range'),
+            (with_chrome({'controls': {'chip': {'height': 23}}}),
+             'controls.chip.height: out of range'),
+            (with_chrome({'controls': {'chip': {'radius': 25}}}),
+             'controls.chip.radius: out of range'),
+            (with_chrome({'controls': {'switch': {'height': 32}}}),
+             'controls.switch: unsupported field height'),
+            (with_chrome({'controls': {'switch': {'padding': -1}}}),
+             'controls.switch.padding: out of range'),
+            (with_chrome({'controls': {'switch': {'padding': 17}}}),
+             'controls.switch.padding: out of range'),
+            (with_chrome({'controls': {'switch': {'tapTarget': 'large'}}}),
+             'controls.switch.tapTarget: invalid tap target'),
+            (with_chrome({'controls': {'switch': {'tapTarget': 1}}}),
+             'controls.switch.tapTarget: invalid tap target'),
+            (with_chrome({'controls': {'progress': {'style': 'rounded'}}}),
+             'controls.progress: unsupported field style'),
+            (with_chrome({'controls': {'progress': {'thickness': 0}}}),
+             'controls.progress.thickness: out of range'),
+            (with_chrome({'controls': {'progress': {'thickness': 13}}}),
+             'controls.progress.thickness: out of range'),
+            (with_chrome({'controls': {'progress': {'radius': -1}}}),
+             'controls.progress.radius: out of range'),
+            (with_chrome({'controls': {'progress': {'radius': 13}}}),
+             'controls.progress.radius: out of range'),
         ]
         for theme, pattern in cases:
             with self.subTest(pattern=pattern):
@@ -646,7 +761,29 @@ class V5Tests(unittest.TestCase):
             return base_theme(ui={'surfaces': surfaces, 'chrome': chrome})
 
         valid = [
-            {'navigation': {'layout': layout, 'itemStyle': style, 'showLabels': labels, 'width': width}}
+            {'navigation': {
+                'layout': layout,
+                'itemStyle': style,
+                'showLabels': labels,
+                'width': width,
+                'labels': {page: label for page, label in zip(
+                    ('status', 'persona', 'stickers', 'voice', 'moments',
+                     'reminders', 'bridge', 'diagnostics', 'plugins', 'settings'),
+                    ('状态', 'x' * 24, '贴纸', '语音', '朋友圈', '提醒', '桥接', '诊断', '插件', '设置'))},
+                'icons': {
+                    'status': 'dashboard',
+                    'persona': 'person',
+                    'stickers': 'stickers',
+                    'voice': 'voice',
+                    'moments': 'moments',
+                    'reminders': 'reminders',
+                    'bridge': 'bridge',
+                    'diagnostics': 'diagnostics',
+                    'plugins': 'plugins',
+                    'settings': 'settings',
+                },
+                'groupLabels': {'workspace': '', 'connection': '连接', 'system': '系统'},
+            }}
             for layout, style, labels, width in (
                 ('sidebar', 'pill', True, 56),
                 ('rail', 'tile', False, 280),
@@ -658,6 +795,25 @@ class V5Tests(unittest.TestCase):
             for style, height in (('solid', 40), ('transparent', 100), ('floating', 64))
         ]
         valid += [
+            {'topBar': {
+                'brandTitle': title,
+                'brandIcon': icon,
+                'showVersion': show_version,
+                'showStatus': show_status,
+                'actions': actions,
+            }}
+            for title, icon, show_version, show_status, actions in (
+                ('', 'wave', False, False, []),
+                ('x' * 30, 'water', True, True,
+                 ['power', 'restart', 'settings', 'theme', 'announcement']),
+                ('鲸鲸', 'star', True, False, ['theme']),
+                ('品牌', 'heart', False, True, ['settings']),
+                ('', 'sparkle', True, True, ['announcement']),
+                ('', 'leaf', True, True, ['restart']),
+                ('', 'whale', True, True, ['power']),
+            )
+        ]
+        valid += [
             {'typography': {
                 role: {
                     'size': size,
@@ -666,7 +822,9 @@ class V5Tests(unittest.TestCase):
                     'letterSpacing': letter_spacing,
                 }
             }}
-            for role in ('navigation', 'title', 'body', 'control', 'input')
+            for role in ('navigation', 'title', 'body', 'control', 'input', 'caption',
+                         'label', 'value', 'dialog', 'code', 'table', 'menu',
+                         'tooltip', 'brand', 'navigationGroup', 'icon')
             for size, weight, line_height, letter_spacing in (
                 (9, 100, 0.8, -2),
                 (40, 900, 2.2, 8),
@@ -676,13 +834,28 @@ class V5Tests(unittest.TestCase):
             {'controls': {
                 'button': {'style': button_style, 'radius': 0, 'height': 28},
                 'input': {'style': input_style, 'radius': 28, 'height': 72},
+                'checkbox': {'size': size, 'radius': radius, 'gap': gap},
+                'dropdown': {'height': dropdown_height, 'radius': dropdown_radius,
+                             'padding': padding},
+                'slider': {'trackHeight': track_height, 'thumbRadius': thumb_radius},
+                'chip': {'height': chip_height, 'radius': chip_radius},
             }}
-            for button_style, input_style in (
-                ('filled', 'filled'),
-                ('outline', 'outline'),
-                ('ghost', 'underline'),
-                ('text', 'filled'),
+            for button_style, input_style, size, radius, gap, dropdown_height, \
+                dropdown_radius, padding, track_height, thumb_radius, chip_height, \
+                chip_radius in (
+                ('filled', 'filled', 12, 0, 2, 28, 0, 4, 2, 6, 24, 0),
+                ('outline', 'outline', 28, 12, 20, 72, 28, 24, 12, 18, 48, 24),
+                ('ghost', 'underline', 18, 6, 8, 38, 8, 12, 4, 10, 28, 14),
+                ('text', 'filled', 20, 8, 10, 44, 12, 16, 6, 12, 36, 18),
             )
+        ]
+        valid += [
+            {'controls': {'switch': {'padding': padding, 'tapTarget': tap_target}}}
+            for padding, tap_target in ((0, 'shrink'), (16, 'padded'))
+        ]
+        valid += [
+            {'controls': {'progress': {'thickness': thickness, 'radius': radius}}}
+            for thickness, radius in ((1, 0), (12, 12))
         ]
         for chrome in valid:
             with self.subTest(chrome=chrome):
