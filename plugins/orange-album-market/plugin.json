@@ -6,7 +6,7 @@
   "author": "Orange Album contributors",
   "version": "0.11.3",
   "minAppVersion": "4.3.0",
-  "description": "本地素材库与创作草稿。可选日记生图与固定私聊点画，默认关闭；发送要本机确认。不读聊天历史。详细功能见 README。",
+  "description": "收集绘画参考图、记分镜草稿、从日记找灵感画图。也可手动画图，或在本机确认后，把固定私聊点的画发回微信。",
   "entry": "plugin.js",
   "runtime": "node-full",
   "provides": {
