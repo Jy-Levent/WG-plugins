@@ -1,0 +1,133 @@
+{
+  "format": "whale-plugin/1",
+  "level": 4,
+  "id": "orange-album-market",
+  "name": "创意小相册（市场标准版）",
+  "author": "Orange Album contributors",
+  "version": "0.11.2",
+  "minAppVersion": "4.3.0",
+  "description": "市场标准版：只使用官方公开的 tool.run@1，提供本地 Vault 素材导入、列表/读取、显式手动生图与完整性校验；默认关闭云端，不支持聊天触发、授权送达与身份批准。",
+  "entry": "plugin.js",
+  "runtime": "node-full",
+  "provides": {
+    "tool.run@1": {
+      "mode": "tool",
+      "scope": "manual"
+    }
+  },
+  "calls": [],
+  "executionTimeoutMs": 115000,
+  "settingsSchema": {
+    "type": "object",
+    "properties": {
+      "cloudEnabled": {
+        "type": "boolean",
+        "title": "允许云端绘画",
+        "description": "关闭时任何生图请求都会被本地拒绝；打开后仍需要手动确认。"
+      },
+      "imageProvider": {
+        "type": "string",
+        "title": "绘画服务商",
+        "description": "仅支持 Seedream 与 Google Nano Banana。",
+        "maxLength": 200,
+        "enum": [
+          "seedream",
+          "nano-banana"
+        ]
+      },
+      "seedreamModel": {
+        "type": "string",
+        "title": "Seedream 模型",
+        "description": "留空时使用插件默认模型。",
+        "maxLength": 80
+      },
+      "seedreamApiKey": {
+        "type": "string",
+        "title": "Seedream API Key",
+        "description": "优先使用此设置；留空时读取插件数据目录下的 ark-key.txt。",
+        "maxLength": 512,
+        "format": "secret"
+      },
+      "seedreamApiBaseUrl": {
+        "type": "string",
+        "title": "Seedream 接口地址",
+        "description": "留空使用火山方舟官方地址；填写 http(s) 地址。",
+        "maxLength": 200
+      },
+      "nanoBananaModel": {
+        "type": "string",
+        "title": "Nano Banana 模型",
+        "description": "留空时使用插件默认模型。",
+        "maxLength": 80
+      },
+      "nanoBananaApiKey": {
+        "type": "string",
+        "title": "Nano Banana API Key",
+        "description": "优先使用此设置；留空时读取插件数据目录下的 gemini-key.txt。",
+        "maxLength": 512,
+        "format": "secret"
+      },
+      "nanoBananaBaseUrl": {
+        "type": "string",
+        "title": "Nano Banana 接口地址",
+        "description": "Google Generative Language API 根地址。",
+        "maxLength": 200
+      },
+      "imageResolution": {
+        "type": "string",
+        "title": "生成分辨率",
+        "description": "Seedream 支持 1K/2K/4K；Nano Banana 使用服务商默认。",
+        "maxLength": 200,
+        "enum": [
+          "1K",
+          "2K",
+          "4K"
+        ]
+      },
+      "imageAspectRatio": {
+        "type": "string",
+        "title": "画面比例",
+        "description": "生成图片的宽高比。",
+        "maxLength": 200,
+        "enum": [
+          "1:1",
+          "4:3",
+          "3:4",
+          "16:9",
+          "9:16"
+        ]
+      },
+      "virtualIdentityConsent": {
+        "type": "string",
+        "title": "一次授权本人拥有或获许可的纯虚构角色设定图",
+        "description": "仅供云端角色生图，禁止真人及亲友。填写 virtual-v1|素材ID|图片SHA256|服务商ID|一次密钥SHA256，清空撤销。仅支持默认官方地址。",
+        "maxLength": 320
+      },
+      "subjectName": {
+        "type": "string",
+        "title": "主角称呼",
+        "description": "只用于作品标题，不会用于聊天触发。",
+        "maxLength": 40
+      },
+      "primarySlot": {
+        "type": "string",
+        "title": "主母版槽位",
+        "description": "身份候选使用的 Vault 槽位标识。",
+        "maxLength": 80
+      },
+      "vaultScopeId": {
+        "type": "string",
+        "title": "Vault 作用域",
+        "description": "作品与素材所属作用域，默认 default-vault。",
+        "maxLength": 80
+      },
+      "monthlyImageLimit": {
+        "type": "string",
+        "title": "每月生图上限",
+        "description": "市场版本地计数；0 表示禁用生图。派发前计一次尝试，失败也占额度。",
+        "maxLength": 12
+      }
+    },
+    "additionalProperties": false
+  }
+}
