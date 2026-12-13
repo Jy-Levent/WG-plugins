@@ -137,7 +137,8 @@ exports.providers = {
 | `controls.button.style` | `filled` / `outline` / `ghost` / `text` |
 | `controls.input.style` | `filled` / `outline` / `underline` |
 | `controls.button.radius` / `controls.input.radius` | number，0–28 |
-| `controls.button.height` / `controls.input.height` | number，28–72 |
+| `controls.button.height` | number，28–72 |
+| `controls.input.height` | number，28–72；严格固定所有单行输入框高度。多行输入框不使用该高度，继续按内容自适应 |
 | `controls.checkbox.size` / `controls.checkbox.radius` / `controls.checkbox.gap` | number；分别为 12–28 / 0–12 / 2–20 |
 | `controls.dropdown.height` / `controls.dropdown.radius` / `controls.dropdown.padding` | number；分别为 28–72 / 0–28 / 4–24 |
 | `controls.slider.trackHeight` / `controls.slider.thumbRadius` | number；分别为 2–12 / 6–18 |
