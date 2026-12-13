@@ -22,7 +22,7 @@
 Copy-Item scripts/skills/whale-plugin-author/assets/templates/4 plugins/my-tool -Recurse
 ```
 
-制作主题时复制 `scripts/skills/whale-plugin-author/assets/templates/theme`；主题使用 `kind: "theme"` 且不得声明 `level`，可在 `ui.chrome` 定制导航、顶栏、排版与按钮/输入框 token。制作 Wasm 时需要自己的源码、构建步骤和真实 `plugin.wasm`；已有 `plugins/group-invite-reply/` 的构建与测试可供理解 gate 行为，但它是已发布插件，不要覆盖其源码或安装包。
+制作主题时复制 `scripts/skills/whale-plugin-author/assets/templates/theme`；主题使用 `kind: "theme"` 且不得声明 `level`，可在 `ui.chrome` 定制导航标签/图标/分组、顶栏品牌与操作、排版，以及按钮、输入框、复选框、下拉框、滑块、chip、开关和进度 token。制作 Wasm 时需要自己的源码、构建步骤和真实 `plugin.wasm`；已有 `plugins/group-invite-reply/` 的构建与测试可供理解 gate 行为，但它是已发布插件，不要覆盖其源码或安装包。
 
 4 级最小清单：
 
@@ -121,9 +121,16 @@ exports.providers = {
 | `navigation.itemStyle` | `pill` / `tile` / `underline` |
 | `navigation.showLabels` | boolean |
 | `navigation.width` | number，56–280 |
+| `navigation.labels` | object；键为 `status` / `persona` / `stickers` / `voice` / `moments` / `reminders` / `bridge` / `diagnostics` / `plugins` / `settings`，值为 1–24 字符字符串 |
+| `navigation.icons` | object；键同上；值为 `dashboard` / `person` / `stickers` / `voice` / `moments` / `reminders` / `bridge` / `diagnostics` / `plugins` / `settings` |
+| `navigation.groupLabels` | object；仅允许 `workspace` / `connection` / `system` 键，值为字符串 |
 | `topBar.style` | `solid` / `transparent` / `floating` |
 | `topBar.height` | number，40–100 |
-| `typography.<role>.size` | `role` 为 `navigation` / `title` / `body` / `control` / `input`；number，9–40 |
+| `topBar.brandTitle` | 字符串，0–30 字符 |
+| `topBar.brandIcon` | `wave` / `water` / `star` / `heart` / `sparkle` / `leaf` / `whale` |
+| `topBar.showVersion` / `topBar.showStatus` | boolean |
+| `topBar.actions` | 唯一数组，项仅 `announcement` / `theme` / `settings` / `restart` / `power`；省略时使用宿主默认顺序，空数组合法 |
+| `typography.<role>.size` | `role` 为 `navigation` / `title` / `body` / `control` / `input` / `caption` / `label` / `value` / `dialog` / `code` / `table` / `menu` / `tooltip` / `brand` / `navigationGroup` / `icon`；number，9–40 |
 | `typography.<role>.weight` | 100–900 的百位整数 |
 | `typography.<role>.lineHeight` | number，0.8–2.2 |
 | `typography.<role>.letterSpacing` | number，-2–8 |
@@ -131,6 +138,13 @@ exports.providers = {
 | `controls.input.style` | `filled` / `outline` / `underline` |
 | `controls.button.radius` / `controls.input.radius` | number，0–28 |
 | `controls.button.height` / `controls.input.height` | number，28–72 |
+| `controls.checkbox.size` / `controls.checkbox.radius` / `controls.checkbox.gap` | number；分别为 12–28 / 0–12 / 2–20 |
+| `controls.dropdown.height` / `controls.dropdown.radius` / `controls.dropdown.padding` | number；分别为 28–72 / 0–28 / 4–24 |
+| `controls.slider.trackHeight` / `controls.slider.thumbRadius` | number；分别为 2–12 / 6–18 |
+| `controls.chip.height` / `controls.chip.radius` | number；分别为 24–48 / 0–24 |
+| `controls.switch.padding` | number，0–16 |
+| `controls.switch.tapTarget` | `shrink` / `padded` |
+| `controls.progress.thickness` / `controls.progress.radius` | number；分别为 1–12 / 0–12 |
 
 完整示例见 `assets/templates/theme/theme.json`。导航布局与控件样式不会移除宿主的危险操作确认。
 

@@ -81,14 +81,32 @@ test('主题 chrome 文档、示例和模板使用当前 4.5 契约', () => {
   assert.ok(Object.hasOwn(templateManifest, 'kind') && !Object.hasOwn(templateManifest, 'level'));
   for (const theme of [exampleTheme, templateTheme]) {
     assert.deepEqual(Object.keys(theme.ui.chrome).sort(), ['controls', 'navigation', 'topBar', 'typography']);
+    assert.deepEqual(Object.keys(theme.ui.chrome.navigation).sort(),
+      ['groupLabels', 'icons', 'itemStyle', 'labels', 'layout', 'showLabels', 'width']);
     assert.deepEqual(Object.keys(theme.ui.chrome.typography).sort(),
-      ['body', 'control', 'input', 'navigation', 'title']);
-    assert.deepEqual(Object.keys(theme.ui.chrome.controls).sort(), ['button', 'input']);
+      ['body', 'brand', 'caption', 'code', 'control', 'dialog', 'icon', 'input', 'label',
+        'menu', 'navigation', 'navigationGroup', 'table', 'title', 'tooltip', 'value']);
+    assert.deepEqual(Object.keys(theme.ui.chrome.controls).sort(),
+      ['button', 'checkbox', 'chip', 'dropdown', 'input', 'progress', 'slider', 'switch']);
+    assert.deepEqual(Object.keys(theme.ui.chrome.navigation.labels).sort(),
+      ['bridge', 'diagnostics', 'moments', 'persona', 'plugins', 'reminders',
+        'settings', 'status', 'stickers', 'voice']);
+    assert.deepEqual(Object.keys(theme.ui.chrome.navigation.icons).sort(),
+      Object.keys(theme.ui.chrome.navigation.labels).sort());
+    assert.equal(new Set(theme.ui.chrome.topBar.actions).size,
+      theme.ui.chrome.topBar.actions.length);
   }
   for (const name of ['docs/authoring.md', 'scripts/skills/whale-plugin-author/references/authoring.md']) {
     const text = read(name);
-    for (const token of ['navigation.layout', 'topBar.style', 'typography.<role>.size',
-      'controls.button.style', 'controls.input.style']) assert.ok(text.includes(token), `${name}: ${token}`);
+    for (const token of ['navigation.layout', 'navigation.labels', 'navigation.icons',
+      'navigation.groupLabels', 'topBar.style', 'topBar.brandTitle', 'topBar.brandIcon',
+      'topBar.actions', 'typography.<role>.size', 'controls.button.style',
+      'controls.input.style', 'controls.checkbox.size', 'controls.dropdown.height',
+      'controls.slider.trackHeight', 'controls.chip.height', 'controls.switch.padding',
+      'controls.switch.tapTarget', 'controls.progress.thickness',
+      'controls.progress.radius']) {
+      assert.ok(text.includes(token), `${name}: ${token}`);
+    }
     assert.match(text, /minAppVersion.*4\.5\.0|4\.5\.0.*minAppVersion/);
   }
   assert.match(read('scripts/skills/whale-plugin-author/references/protocol.md'),
