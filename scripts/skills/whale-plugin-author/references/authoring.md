@@ -1,12 +1,12 @@
 # 插件创作指南（whale-plugin/1）
 
-本文面向鲸鲸 4.3 插件市场。先确定用户要完成的行为，再选择等级、扩展点和授权。当前协议的事实源是市场根目录的 `protocol.json`：使用 `registry.levels`、`registry.providers`、`registry.calls` 和 `registry.schemas`，不要凭相近名称猜接口。
+本文面向鲸鲸 4.5 插件市场。先确定用户要完成的行为，再选择等级、扩展点和授权。当前协议的事实源是市场根目录的 `protocol.json`：使用 `registry.levels`、`registry.providers`、`registry.calls` 和 `registry.schemas`，不要凭相近名称猜接口。
 
 ## 选择入口与等级
 
 | 需求 | 等级 | 入口与运行时 | 授权边界 |
 | --- | --- | --- | --- |
-| 颜色、字体、间距与圆角 | 0 | `theme.json` / `theme-data` | 纯数据，没有执行体 |
+| 全局外观、页面界面与壁纸 | 独立主题类型 | `theme.json` / `theme-runtime` | 无插件等级与宿主能力 |
 | 手动整数工具 | 1 | `plugin.wasm` / `wasm-restricted` | 无网络、文件、进程及宿主能力调用 |
 | 手动文本工具 | 2 | `plugin.wasm` / `wasm-restricted` | 同上 |
 | 观察当前消息、拦截回复、增强提示词或草稿 | 3 | `plugin.wasm` / `wasm-restricted` | 按声明授权聊天历史和提示词；`calls` 必须为空 |
@@ -22,7 +22,7 @@
 Copy-Item scripts/skills/whale-plugin-author/assets/templates/4 plugins/my-tool -Recurse
 ```
 
-制作主题时复制 `scripts/skills/whale-plugin-author/assets/templates/0`。制作 Wasm 时需要自己的源码、构建步骤和真实 `plugin.wasm`；已有 `plugins/group-invite-reply/` 的构建与测试可供理解 gate 行为，但它是已发布插件，不要覆盖其源码或安装包。
+制作主题时复制 `scripts/skills/whale-plugin-author/assets/templates/theme`；主题使用 `kind: "theme"` 且不得声明 `level`。制作 Wasm 时需要自己的源码、构建步骤和真实 `plugin.wasm`；已有 `plugins/group-invite-reply/` 的构建与测试可供理解 gate 行为，但它是已发布插件，不要覆盖其源码或安装包。
 
 4 级最小清单：
 

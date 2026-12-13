@@ -7,26 +7,63 @@ const registry = require('./lib/pluginProtocolRegistry.json');
 const ROOT = path.resolve(__dirname,'..');
 function check(c,m) { if (!c) throw new Error(m); }
 function run(file,args) { const r=spawnSync(file,args,{stdio:'inherit'}); check(!r.error && r.status===0, `${file} failed: ${r.error?.message || r.status}`); }
+
+function inspectThemeEntries(entries, directoryId = null) {
+ const manifest=JSON.parse(entries['plugin.json'].toString('utf8'));
+ check(manifest.format==='whale-plugin/1'&&manifest.kind==='theme'&&!Object.hasOwn(manifest,'level'),'theme manifest must use kind=theme without level');
+ check(manifest.runtime==='theme-runtime'&&manifest.entry==='theme.json','theme runtime/entry mismatch');
+ check((!directoryId||manifest.id===directoryId||directoryId==='theme')&&/^[a-z][a-z0-9-]{0,47}$/.test(manifest.id),'theme id must match directory basename');
+ check(!Object.hasOwn(manifest,'calls')&&!Object.hasOwn(manifest,'provides'),'themes cannot declare host capabilities');
+ check(!Object.hasOwn(manifest,'settingsSchema')&&!Object.hasOwn(manifest,'dataAccess'),'themes cannot declare settingsSchema/dataAccess');
+ const theme=JSON.parse(entries['theme.json'].toString('utf8'));
+ check(theme.schema===1&&theme.id===manifest.id,'theme schema/id mismatch');
+ const refs=new Set(); const add=value=>{check(typeof value==='string'&&value&&!value.includes('\\')&&!value.startsWith('/')&&!value.includes(':')&&!value.split('/').some(x=>!x||x==='.'||x==='..'),'unsafe theme asset path');check(value.startsWith('background/')||value.startsWith('ui/'),'theme assets must be under background/ or ui/');refs.add(value);};
+ if(theme.background){for(const key of ['image','html','script'])if(theme.background[key])add(theme.background[key]);}
+ for(const surface of theme.ui?.surfaces||[]){add(surface.entry);if(surface.script)add(surface.script);}
+ const assetNames=Object.keys(entries).filter(name=>name!=='plugin.json'&&name!=='theme.json');
+ check(assetNames.length===refs.size&&assetNames.every(name=>refs.has(name)),'declared theme resources must exactly match package files');
+ const assets={};for(const name of assetNames){check(name.split('/').every(x=>x&&x!=='.'&&x!=='..'),'unsafe theme package path');check(entries[name].length>0&&entries[name].length<=(name===theme.background?.image?5*1024*1024:2*1024*1024),'theme asset size exceeds limit');assets[name]=entries[name];}
+ return {manifest,entries:Object.entries(entries).map(([name,data])=>({name,data})),theme,assets};
+}
+function inspectTheme(directory) {
+ const entries={};
+ for(const name of ['plugin.json','theme.json']){const file=path.join(directory,name);const stat=fs.lstatSync(file);check(stat.isFile()&&!stat.isSymbolicLink(),`${name} must be a regular file`);entries[name]=fs.readFileSync(file);}
+ for(const root of ['background','ui']){const rootPath=path.join(directory,root);if(!fs.existsSync(rootPath))continue;const rootStat=fs.lstatSync(rootPath);check(!rootStat.isSymbolicLink()&&rootStat.isDirectory(),'theme resource roots must be real directories');const visit=rel=>{const abs=path.join(directory,...rel.split('/'));for(const item of fs.readdirSync(abs,{withFileTypes:true})){const name=rel+'/'+item.name;check(!item.isSymbolicLink(),'theme symlinks are forbidden');if(item.isDirectory())visit(name);else{check(item.isFile(),'unsupported theme resource');entries[name]=fs.readFileSync(path.join(directory,...name.split('/')));}}};if(fs.existsSync(path.join(directory,root)))visit(root);}
+ return inspectThemeEntries(entries,path.basename(directory));
+}
+
 function main([cmd,target,...args]) {
  check(Number(process.versions.node.split('.')[0])>=18,'Node >=18 required');
- if(['--help','-h'].includes(cmd))return {commands:['doctor','select <requirements.json>','init <new-dir> <0..4|agent-tool|agent-tool-node>','validate/test/trial <dir-or-zip>','pack <dir> --out <new.zip>','market-check <dir>']};
+ if(['--help','-h'].includes(cmd))return {commands:['doctor','select <requirements.json>','init <new-dir> <theme|1..4|agent-tool|agent-tool-node>','validate/test/trial <dir-or-zip>','pack <dir> --out <new.zip>','market-check <dir>']};
  if(cmd==='select') {check(target&&args.length===0,'select <requirements.json>');return require('./select-level').select(JSON.parse(fs.readFileSync(target,'utf8')));}
  if(cmd==='doctor') {
   const tools={}; for(const name of ['node','python','clang','wasm-ld']) {const r=spawnSync(name,['--version'],{encoding:'utf8'});tools[name]=!r.error&&r.status===0;}
   return {ok:tools.node,tools,wasmReady:tools.node,cWasmToolchainAvailable:tools.clang&&tools['wasm-ld'],note:'Missing compiler is an environment issue; do not upgrade plugin level.'};
  }
  if(cmd==='init') {
-  const agentTool=args[0]==='agent-tool',agentToolNode=args[0]==='agent-tool-node',level=agentTool?2:agentToolNode?4:Number(args[0]); check(args.length===1&&Number.isInteger(level)&&level>=0&&level<=4,'init <new-directory> <0..4|agent-tool|agent-tool-node>');
+  const agentTool=args[0]==='agent-tool',agentToolNode=args[0]==='agent-tool-node',isTheme=args[0]==='theme',level=agentTool?2:agentToolNode?4:Number(args[0]);
+  check(args.length===1&&(isTheme||Number.isInteger(level)&&level>=1&&level<=4),'init <new-directory> <theme|1..4|agent-tool|agent-tool-node>');
   const dest=path.resolve(target); check(!fs.existsSync(dest),'Destination exists; refusing overwrite');
   const id=path.basename(dest); check(/^[a-z][a-z0-9-]{0,47}$/.test(id)&&!/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/.test(id),'Directory basename must be a valid plugin id');
-  fs.cpSync(path.join(ROOT,'assets/templates',agentTool?'agent-tool':agentToolNode?'agent-tool-node':String(level)),dest,{recursive:true,errorOnExist:true,force:false});
-  const mf=path.join(dest,'plugin.json'), m=JSON.parse(fs.readFileSync(mf,'utf8')); m.id=id;m.name=id;fs.writeFileSync(mf,JSON.stringify(m,null,2)+'\n');
-  if(level===0) {const f=path.join(dest,'theme.json'),t=JSON.parse(fs.readFileSync(f));t.id=id;fs.writeFileSync(f,JSON.stringify(t,null,2)+'\n');}
-  return {ok:true,directory:dest,level,...(agentTool?{kind:'agent-tool'}:agentToolNode?{kind:'agent-tool-node'}:{}),next:level>0&&level<4?'node build.js; node test.js':'node test.js'};
+  const template=isTheme?'theme':agentTool?'agent-tool':agentToolNode?'agent-tool-node':String(level);
+  fs.cpSync(path.join(ROOT,'assets/templates',template),dest,{recursive:true,errorOnExist:true,force:false});
+  const mf=path.join(dest,'plugin.json'), m=JSON.parse(fs.readFileSync(mf,'utf8'));m.id=id;m.name=id;fs.writeFileSync(mf,JSON.stringify(m,null,2)+'\n');
+  if(isTheme){const f=path.join(dest,'theme.json'),t=JSON.parse(fs.readFileSync(f,'utf8'));t.id=id;fs.writeFileSync(f,JSON.stringify(t,null,2)+'\n');}
+  return {ok:true,directory:dest,...(isTheme?{kind:'theme'}:{level,...(agentTool?{kind:'agent-tool'}:agentToolNode?{kind:'agent-tool-node'}:{})}),next:isTheme?'theme.json and declared assets':level<4?'node build.js; node test.js':'node test.js'};
  }
- check(['validate','test','trial','pack','market-check'].includes(cmd),'Commands: doctor | init <new-dir> <0..4|agent-tool|agent-tool-node> | validate/test/trial <dir-or-zip> | pack <dir> --out <new.zip> | market-check <dir>');
+ check(['validate','test','trial','pack','market-check'].includes(cmd),'Commands: doctor | init <new-dir> <theme|1..4|agent-tool|agent-tool-node> | validate/test/trial <dir-or-zip> | pack <dir> --out <new.zip> | market-check <dir>');
  check(target,'Missing target');
  check(cmd==='pack' ? args.length===2&&args[0]==='--out' : args.length===0,'Unexpected arguments');
+ const isDirectory=fs.statSync(path.resolve(target)).isDirectory();
+ const themeEntries=isDirectory?null:core.readZip(fs.readFileSync(path.resolve(target)));
+ const themeCandidate=isDirectory?(fs.existsSync(path.join(path.resolve(target),'plugin.json'))&&JSON.parse(fs.readFileSync(path.join(path.resolve(target),'plugin.json'),'utf8')).kind==='theme'):(themeEntries&&JSON.parse(themeEntries['plugin.json'].toString('utf8')).kind==='theme');
+ if(themeCandidate){
+  const result=isDirectory?inspectTheme(path.resolve(target)):inspectThemeEntries(themeEntries);
+  if(cmd==='trial')return {ok:true,id:result.manifest.id,kind:'theme',executed:false,installed:false};
+  if(cmd==='market-check'){run(process.env.PYTHON||'python',[path.join(__dirname,'market-check.py'),path.resolve(target)]);return {ok:true,officialReview:false,scope:'static theme validation; candidate HTML/JS is never executed'};}
+  if(cmd==='pack'){const out=path.resolve(args[1]);check(out.endsWith('.zip'),'Output must end with .zip');const bytes=core.packZip(Object.fromEntries(result.entries.map(({name,data})=>[name,data])));fs.writeFileSync(out,bytes,{flag:'wx'});return {ok:true,file:out,bytes:bytes.length,sha256:crypto.createHash('sha256').update(bytes).digest('hex')};}
+  return {ok:true,id:result.manifest.id,kind:'theme',executed:false,assets:result.entries.length-2};
+ }
  const result=core.inspect(path.resolve(target),{syntax:cmd!=='validate',projectOnly:['pack','market-check'].includes(cmd)});
  if(cmd==='trial') return core.trial(result.manifest);
  if(cmd==='market-check') {run(process.env.PYTHON||'python',[path.join(__dirname,'market-check.py'),path.resolve(target)]); return {ok:true,officialReview:false,scope:'manifest, entry and display; no version-history or isolated gate'};}

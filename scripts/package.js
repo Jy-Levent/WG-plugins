@@ -53,20 +53,38 @@ function emit(zipName, bytes) {
 function packV5(directory, manifest) {
   const { loadProtocol } = require('./v5');
   const registry = loadProtocol(ROOT);
-  const policy = registry.levels[String(manifest.level)];
-  if (!policy) {
-    console.error('whale-plugin/1 的 level 必须是 0-4');
+  const isTheme = manifest.kind === 'theme';
+  if (isTheme && Object.hasOwn(manifest, 'level')) {
+    console.error('主题清单不得包含 level');
     return 1;
   }
+  if (!isTheme && (Object.hasOwn(manifest, 'kind') || !Number.isInteger(manifest.level) || manifest.level < 1 || manifest.level > 4)) {
+    console.error('普通插件必须使用 level 1-4；主题使用 kind=theme');
+    return 1;
+  }
+  const policy = isTheme ? registry.themes : registry.levels[String(manifest.level)];
+  if (!policy) { console.error('protocol.json 缺少对应的主题/插件策略'); return 1; }
   if (manifest.runtime !== policy.runtime || manifest.entry !== policy.entry) {
-    console.error(`该 level 必须使用 runtime=${policy.runtime}、entry=${policy.entry}`);
+    console.error(`该类型必须使用 runtime=${policy.runtime}、entry=${policy.entry}`);
     return 1;
   }
   const manifestFile = path.join(directory, 'plugin.json');
   const entryFile = path.join(directory, policy.entry);
+  const directoryStat = fs.lstatSync(directory);
+  if (directoryStat.isSymbolicLink() || !directoryStat.isDirectory()) {
+    console.error('插件项目目录不能是链接，且必须为目录');
+    return 1;
+  }
   if (!fs.existsSync(entryFile)) {
     console.error(`缺少 ${policy.entry}：先完成插件构建`);
     return 1;
+  }
+  for (const input of [manifestFile, entryFile]) {
+    const inputStat = fs.lstatSync(input);
+    if (inputStat.isSymbolicLink() || !inputStat.isFile()) {
+      console.error(`包入口不能是链接或非普通文件：${path.basename(input)}`);
+      return 1;
+    }
   }
   const manifestBytes = fs.readFileSync(manifestFile);
   const entryBytes = fs.readFileSync(entryFile);
@@ -79,10 +97,50 @@ function packV5(directory, manifest) {
     console.error(`${policy.entry} 超过该等级入口大小限制`);
     return 1;
   }
-  const bytes = zipStore([
+  const files = [
     { name: 'plugin.json', data: manifestBytes },
     { name: policy.entry, data: entryBytes },
-  ]);
+  ];
+  if (isTheme) {
+    let theme;
+    try { theme = JSON.parse(stripBom(entryBytes.toString('utf8'))); }
+    catch { console.error('theme.json 不是合法 JSON'); return 1; }
+    const { themeAssets } = require('./v5');
+    let assets;
+    try { assets = themeAssets(theme); }
+    catch (error) { console.error(error.message); return 1; }
+    const declared = new Set(assets);
+    const visit = relative => {
+      const absolute = path.join(directory, relative);
+      for (const item of fs.readdirSync(absolute, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+        const name = `${relative}/${item.name}`;
+        if (item.isSymbolicLink()) throw new Error(`主题资源不能是链接：${name}`);
+        if (item.isDirectory()) visit(name);
+        else if (item.isFile()) files.push({ name, data: fs.readFileSync(path.join(directory, name)) });
+        else throw new Error(`不支持的主题资源类型：${name}`);
+      }
+    };
+    try {
+      for (const root of ['background', 'ui']) {
+        const absolute = path.join(directory, root);
+        if (!fs.existsSync(absolute)) continue;
+        const rootStat = fs.lstatSync(absolute);
+        if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) {
+          throw new Error(`主题资源目录不能是链接或非目录：${root}`);
+        }
+        visit(root);
+      }
+      const packed = new Set(files.slice(2).map(file => file.name));
+      if (packed.size !== declared.size || [...packed].some(name => !declared.has(name))) {
+        throw new Error('主题目录只能包含 theme.json 声明的 background/ui 资源');
+      }
+      for (const name of declared) {
+        if (!files.some(file => file.name === name)) throw new Error(`缺少声明资源：${name}`);
+      }
+      if (files.length - 2 > (registry.themes.maxAssets || 62)) throw new Error('主题资源数量超过协议限制');
+    } catch (error) { console.error(error.message); return 1; }
+  }
+  const bytes = zipStore(files);
   if (bytes.length > limits.maxPackageBytes) {
     console.error('打包结果超过包大小限制');
     return 1;
@@ -100,7 +158,8 @@ function main(argv) {
   }
   const manifest = JSON.parse(stripBom(fs.readFileSync(manifestFile, 'utf8')));
   if (manifest.format === 'whale-plugin/1') {
-    for (const key of ['id', 'version', 'level']) {
+    const required = manifest.kind === 'theme' ? ['id', 'version'] : ['id', 'version', 'level'];
+    for (const key of required) {
       if (manifest[key] === undefined || manifest[key] === null || manifest[key] === '') {
         console.error('plugin.json 缺少 ' + key);
         return 1;

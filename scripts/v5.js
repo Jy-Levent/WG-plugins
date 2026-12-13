@@ -165,6 +165,24 @@ function displayFor(root, directory, manifest) {
   return display;
 }
 
+function themeAssets(theme) {
+  const assets = new Set();
+  const add = value => {
+    if (typeof value !== 'string' || !value || value.includes('\\') || value.startsWith('/')
+      || value.split('/').some(part => !part || part === '.' || part === '..')) throw new Error('theme.json 含无效资源路径');
+    assets.add(value);
+  };
+  const bg = theme?.background;
+  if (bg?.image) add(bg.image);
+  if (bg?.html) add(bg.html);
+  if (bg?.script) add(bg.script);
+  for (const surface of theme?.ui?.surfaces || []) {
+    add(surface.entry);
+    if (surface.script) add(surface.script);
+  }
+  return [...assets].sort();
+}
+
 function versionParts(value) {
   return String(value).split('.').map(part => Number(part) || 0);
 }
@@ -183,6 +201,8 @@ function compareVersions(left, right) {
 function entryFor(root, directory) {
   const manifestFile = path.join(directory, 'plugin.json');
   if (!fs.existsSync(manifestFile)) return null;
+  const manifestStat = fs.lstatSync(manifestFile);
+  if (manifestStat.isSymbolicLink() || !manifestStat.isFile()) throw new Error(`plugins/${directory.name}/plugin.json must be a regular file`);
   const sourceBytes = readBytes(manifestFile);
   const manifest = readJsonStrict(manifestFile, `plugins/${directory.name}/plugin.json`);
   if (!asObject(manifest) || manifest.format !== 'whale-plugin/1') return null;
@@ -191,12 +211,15 @@ function entryFor(root, directory) {
   if (typeof pluginId !== 'string' || !ID.test(pluginId) || RESERVED.test(pluginId)) {
     throw new Error(`plugins/${directory.name}: 插件 id 无效`);
   }
-  if (typeof manifest.level !== 'number' || !Number.isInteger(manifest.level)) {
-    throw new Error(`plugins/${directory.name}: level 必须是整数`);
+  const isTheme = manifest.kind === 'theme';
+  if (isTheme && Object.hasOwn(manifest, 'level')) throw new Error(`plugins/${directory.name}: theme 不得声明 level`);
+  if (!isTheme && Object.hasOwn(manifest, 'kind')) throw new Error(`plugins/${directory.name}: kind 只允许 theme`);
+  if (!isTheme && (typeof manifest.level !== 'number' || !Number.isInteger(manifest.level) || manifest.level < 1 || manifest.level > 4)) {
+    throw new Error(`plugins/${directory.name}: 普通插件 level 必须为 1–4`);
   }
-  const policy = levelPolicy(root, manifest.level);
-  if (manifest.runtime !== policy.runtime) throw new Error(`plugins/${directory.name}: runtime 与 level 不匹配`);
-  if (manifest.entry !== policy.entry) throw new Error(`plugins/${directory.name}: entry 与 level 不匹配`);
+  const policy = isTheme ? loadProtocol(root).themes : levelPolicy(root, manifest.level);
+  if (manifest.runtime !== policy.runtime) throw new Error(`plugins/${directory.name}: runtime 与类型不匹配`);
+  if (manifest.entry !== policy.entry) throw new Error(`plugins/${directory.name}: entry 与类型不匹配`);
   if (typeof version !== 'string' || !VERSION.test(version)) {
     throw new Error(`plugins/${directory.name}: version 无效`);
   }
@@ -204,10 +227,40 @@ function entryFor(root, directory) {
   const packageFile = path.join(root, 'packages', zipName);
   if (!fs.existsSync(packageFile)) return null; // source-only draft: not listed yet
   const packageBytes = readBytes(packageFile);
-  const entries = readZip(packageBytes, { maxEntries: 2, maxBytes: loadProtocol(root).limits.maxPackageBytes });
+  const entries = readZip(packageBytes, { maxEntries: isTheme ? 64 : 2, maxBytes: loadProtocol(root).limits.maxPackageBytes });
   const byName = new Map(entries.map(entry => [entry.name, entry.data]));
-  if (byName.size !== 2 || !byName.has('plugin.json') || !byName.has(policy.entry)) {
-    throw new Error(`packages/${zipName}: 必须只包含 plugin.json 和 ${policy.entry}`);
+  if (byName.size !== entries.length || !byName.has('plugin.json') || !byName.has(policy.entry)) {
+    throw new Error(`packages/${zipName}: 清单或入口缺失/重复`);
+  }
+  if (!isTheme && byName.size !== 2) throw new Error(`packages/${zipName}: 插件 ZIP 只能包含清单和入口`);
+  if (isTheme) {
+    const themeFile = path.join(directory, 'theme.json');
+    const themeStat = fs.lstatSync(themeFile);
+    if (themeStat.isSymbolicLink() || !themeStat.isFile()) throw new Error(`plugins/${pluginId}/theme.json must be a regular file`);
+    const theme = JSON.parse(byName.get('theme.json').toString('utf8'));
+    const assets = themeAssets(theme);
+    const packagedAssets = [...byName.keys()].filter(name => name.startsWith('background/') || name.startsWith('ui/'));
+    const expected = new Set(['plugin.json', 'theme.json', ...packagedAssets]);
+    if (expected.size !== byName.size || assets.some(name => !byName.has(name))
+      || packagedAssets.length !== assets.length || packagedAssets.some(name => !assets.includes(name)))
+      throw new Error(`packages/${zipName}: only declared resources and background/ui assets are allowed`);
+    for (const asset of packagedAssets) {
+      let disk = directory;
+      const parts = asset.split('/');
+      for (let index = 0; index < parts.length; index += 1) {
+        disk = path.join(disk, parts[index]);
+        let stat;
+        try { stat = fs.lstatSync(disk); }
+        catch { throw new Error(`plugins/${pluginId}: missing theme resource ${asset}`); }
+        if (stat.isSymbolicLink() || (index < parts.length - 1 && !stat.isDirectory())
+          || (index === parts.length - 1 && !stat.isFile())) {
+          throw new Error(`plugins/${pluginId}: linked or invalid theme resource ${asset}`);
+        }
+      }
+      if (!Buffer.from(fs.readFileSync(disk)).equals(byName.get(asset))) throw new Error(`packages/${zipName}: resource differs from source ${asset}`);
+    }
+    if (!Buffer.from(fs.readFileSync(path.join(directory, 'theme.json'))).equals(byName.get('theme.json')))
+      throw new Error(`packages/${zipName}: theme.json 与源码不一致`);
   }
   const packagedManifest = byName.get('plugin.json');
   if (!Buffer.from(packagedManifest).equals(sourceBytes)) {
@@ -237,9 +290,15 @@ function collectV5(root = ROOT) {
     || new Set(Object.values(discussions)).size !== Object.keys(discussions).length)
     throw new Error('discussion-issues.json 需要为每个插件指定不同的正整数 Issue 编号');
   if (!fs.existsSync(plugins)) return entries;
+  const pluginsStat = fs.lstatSync(plugins);
+  if (pluginsStat.isSymbolicLink() || !pluginsStat.isDirectory()) {
+    throw new Error('plugins/ must be a real directory, not a link');
+  }
   for (const name of fs.readdirSync(plugins).sort()) {
     const directory = path.join(plugins, name);
-    if (!fs.statSync(directory).isDirectory()) continue;
+    const directoryStat = fs.lstatSync(directory);
+    if (directoryStat.isSymbolicLink()) throw new Error(`plugins/${name}: plugin directory cannot be a link`);
+    if (!directoryStat.isDirectory()) continue;
     const entry = entryFor(root, directory);
     if (entry) entries.push({ ...entry,
       ...(Object.hasOwn(discussions, entry.manifest.id) ? { DiscussionIssue: discussions[entry.manifest.id] } : {}) });
@@ -255,6 +314,7 @@ module.exports = {
   DISPLAY_FILE,
   collectV5,
   compareVersions,
+  themeAssets,
   entryName,
   loadProtocol,
   readJsonStrict,

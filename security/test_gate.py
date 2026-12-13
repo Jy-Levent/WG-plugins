@@ -33,9 +33,10 @@ def _tmp():
 
 POLICY = {
     'levels': {
-        '0': {'runtime': 'none', 'entry': ''},
+        '1': {'runtime': 'wasm-restricted', 'entry': 'plugin.wasm'},
         '4': {'runtime': 'javascript', 'entry': 'plugin.js'},
     },
+    'themes': {'runtime': 'theme-runtime', 'entry': 'theme.json'},
     'limits': {'maxPackageBytes': 16777216},
 }
 
@@ -59,6 +60,43 @@ def entry_for(file, manifest, level=4, entry='plugin.js'):
             'sha256': hashlib.sha256(file.read_bytes()).hexdigest(),
             'manifestSha256': hashlib.sha256(manifest).hexdigest(),
             'packageBytes': len(file.read_bytes()), 'provides': [], 'calls': [], 'dataAccess': []}
+
+
+def write_candidate(root, manifest, files):
+    plugin = root / 'plugins' / 'sample'
+    plugin.mkdir(parents=True)
+    manifest = (json.dumps(manifest) + '\n').encode()
+    (plugin / 'plugin.json').write_bytes(manifest)
+    (plugin / 'README.md').write_text('# 示例\n', encoding='utf-8')
+    (plugin / 'market.json').write_text('{"readme":"README.md"}\n', encoding='utf-8')
+    (root / 'packages').mkdir()
+    package = root / 'packages' / 'sample-1.0.0.zip'
+    with ZipFile(package, 'w') as archive:
+        archive.writestr('plugin.json', manifest)
+        for name, content in files.items():
+            source = plugin / name
+            source.parent.mkdir(parents=True, exist_ok=True)
+            source.write_bytes(content)
+            archive.writestr(name, content)
+    (root / 'protocol.json').write_bytes((gate.TRUSTED / 'protocol.json').read_bytes())
+
+def theme_candidate(root):
+    manifest = {'format': 'whale-plugin/1', 'kind': 'theme', 'id': 'sample', 'name': 'Sample',
+                'author': 'A', 'version': '1.0.0', 'minAppVersion': '4.5.0', 'description': '',
+                'entry': 'theme.json', 'runtime': 'theme-runtime'}
+    theme = {'schema': 1, 'id': 'sample', 'name': 'Sample',
+             'background': {'html': 'background/page.html', 'script': 'background/page.js'}}
+    write_candidate(root, manifest, {
+        'theme.json': json.dumps(theme).encode(),
+        'background/page.html': b'<!doctype html><body>Sample</body>',
+        'background/page.js': b'throw new Error("candidate JS must never execute");',
+    })
+    gate.generate_index(root)
+    data = gate.validator(root)
+    if not data['ok']:
+        raise AssertionError(data['errors'])
+    entry, = data['entries']
+    return entry
 
 
 class GateTests(unittest.TestCase):
@@ -196,6 +234,21 @@ class GateTests(unittest.TestCase):
             with self.assertRaisesRegex(gate.GateError, 'exactly'):
                 gate.verify_package(root, entry_for(file, manifest))
 
+    def test_theme_cannot_claim_a_plugin_level(self):
+        with _tmp() as root:
+            entry = theme_candidate(root)
+            for level in (None, 0, 1, 2, 3, 4):
+                with self.subTest(level=level), self.assertRaises(gate.GateError) as raised:
+                    gate.verify_entries(root, {'entries': [dict(entry, level=level)]}, POLICY)
+                self.assertEqual(raised.exception.code, 'theme_policy_mismatch')
+            # Dropping kind must not turn theme-runtime into a Wasm or Node plugin.
+            untyped = dict(entry)
+            del untyped['kind']
+            for level in (1, 4):
+                with self.subTest(untyped_level=level), self.assertRaises(gate.GateError) as raised:
+                    gate.verify_entries(root, {'entries': [dict(untyped, level=level)]}, POLICY)
+                self.assertEqual(raised.exception.code, 'runtime_mismatch')
+
     def test_same_version_cannot_replace_published_package(self):
         candidate = [{'id': 'sample', 'version': '1.0.0', 'sha256': 'a' * 64}]
         with _tmp() as directory:
@@ -228,7 +281,7 @@ class ProtocolPolicyTests(unittest.TestCase):
         wrapped = {'_source': {'commit': 'a' * 40}, 'registry': dict(POLICY, format='whale-plugin/1')}
         with patch.object(gate, 'fetch', return_value=json.dumps(wrapped).encode()):
             data = gate.trusted_protocol('Muzi0336/whale_girl', 'a' * 40)
-        self.assertEqual(sorted(data['levels']), ['0', '4'])
+        self.assertEqual(sorted(data['levels']), ['1', '4'])
         self.assertIn('maxPackageBytes', data['limits'])
 
     def test_flat_protocol_is_still_accepted_and_foreign_format_rejected(self):
@@ -298,9 +351,14 @@ class IsolationTests(unittest.TestCase):
 
     def test_static_only_submission_skips_isolation(self):
         with _tmp() as root:
-            file, manifest = make_package(root)
-            entry = {**entry_for(file, manifest), 'level': 0}
-            result = isolated.isolate([entry], root / 'packages', Path('.'), self.pin('verified'))
+            entry, = gate.verify_entries(root, {'entries': [theme_candidate(root)]}, POLICY)
+            self.assertEqual(entry['kind'], 'theme')
+            self.assertEqual(entry['runtime'], 'theme-runtime')
+            self.assertEqual(entry['scan'], 'static-theme')
+            self.assertNotIn('level', entry)
+            result = isolated.isolate([entry], root / 'packages', Path('.'), self.pin('verified'),
+                                      docker=lambda: self.fail('theme must not probe Docker'),
+                                      run=lambda *a, **kw: self.fail('theme must not start a process'))
         self.assertEqual(result['status'], 'passed')
         self.assertEqual(result['entries'], [])
 
@@ -332,9 +390,7 @@ class IsolationTests(unittest.TestCase):
 
     def test_static_only_main_never_loads_pending_pin(self):
         with _tmp() as root:
-            file, manifest = make_package(root)
-            entry = {**entry_for(file, manifest), 'level': 0, 'runtime': 'theme-data',
-                     'entry': 'theme.json'}
+            entry, = gate.verify_entries(root, {'entries': [theme_candidate(root)]}, POLICY)
             report = root / 'security-report.json'
             report.write_text(json.dumps({'status': 'passed', 'mode': 'submission', 'entries': [entry]}),
                               encoding='utf-8')
@@ -343,8 +399,9 @@ class IsolationTests(unittest.TestCase):
                     '--output', str(output)]
             with patch.object(isolated, 'load_pin',
                               side_effect=AssertionError('static-only submissions must not require the pending pin')):
-                with patch.object(sys, 'argv', argv):
+                with patch.object(sys, 'argv', argv), patch.object(isolated, 'isolate') as execute:
                     code = isolated.main()
+                    execute.assert_not_called()
             self.assertEqual(code, 0)
             result = json.loads((output / 'isolation-report.json').read_text(encoding='utf-8'))
             self.assertEqual(result['status'], 'passed')
@@ -587,19 +644,7 @@ class V5DerivationTests(unittest.TestCase):
                 'provides': {'tool.run@1': {'mode': 'tool', 'scope': 'manual'}}, 'calls': []}
 
     def candidate(self, root):
-        plugin = root / 'plugins' / 'sample'
-        plugin.mkdir(parents=True)
-        manifest = (json.dumps(self.MANIFEST) + '\n').encode()
-        (plugin / 'plugin.json').write_bytes(manifest)
-        (plugin / 'README.md').write_text('# 示例\n', encoding='utf-8')
-        (plugin / 'market.json').write_text('{"readme":"README.md"}\n', encoding='utf-8')
-        (plugin / 'plugin.js').write_text('module.exports = {};\n', encoding='utf-8')
-        (root / 'packages').mkdir()
-        package = root / 'packages' / 'sample-1.0.0.zip'
-        with ZipFile(package, 'w') as archive:
-            archive.writestr('plugin.json', manifest)
-            archive.writestr('plugin.js', b'module.exports = {};\n')
-        (root / 'protocol.json').write_bytes((gate.TRUSTED / 'protocol.json').read_bytes())
+        write_candidate(root, self.MANIFEST, {'plugin.js': b'module.exports = {};\n'})
 
     def test_candidate_index_is_ignored_and_entries_derived_from_sources(self):
         with _tmp() as root:

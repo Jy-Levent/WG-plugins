@@ -4,24 +4,24 @@
 
 ## 1. 当前协议：whale-plugin/1
 
-- 五个等级：0 级纯数据主题（`theme.json` / `theme-data`）、1–3 级受限 Wasm（`plugin.wasm` / `wasm-restricted`）、4 级 Node（`plugin.js` / `node-full`）。
+- 插件有 1–4 级；主题是独立 `kind: "theme"` 类型（`theme.json` / `theme-runtime`），不参与等级划分。旧 0 级主题与等级伪装主题不兼容，统一拒绝。
 - 安装包 ZIP 根目录只有 `plugin.json` 和该等级入口；`README.md`、`market.json`、源码、图片留在 `plugins/<id>/`，不打进 ZIP。
-- 清单必须写 `format: "whale-plugin/1"`、`level`、`id`、`entry`、`runtime`、`provides`；`id` 小写字母开头，只含小写字母、数字和短横线。
+- 插件清单必须写 `format: "whale-plugin/1"`、`level`、`id`、`entry`、`runtime`、`provides`；主题写 `kind: "theme"` 而不得写 `level`，入口固定 `theme.json` / `theme-runtime`。`id` 小写字母开头，只含小写字母、数字和短横线。
 - `provides` 的键必须是 `protocol.json` 里该等级允许的扩展点，`mode`/`scope` 必须合法；`task.tick@1` 还要写 `intervalSeconds`。
 - `calls` 是宿主能力白名单：4 级只能声明 `protocol.json` 中 4 级 `calls` 列出的能力；1–3 级 `calls` 必须为空。
 - 3 级可在清单写 `dataAccess`（`chat.history` / `model.prompt`），且必须声明实际使用的 `chat.*` 提供者；1–2 级不得声明。
-- 0 级必须 `provides: {}`、`calls: []`，不得声明 `settingsSchema` / `dataAccess`，`minAppVersion` 不低于 4.3.0。
+- 主题不得声明 `provides`、`calls`、`settingsSchema` 或 `dataAccess`；页面与壁纸资源按 `protocol.json` 主题策略静态校验。
 - 2 级受限 Wasm 与 4 级 Node 可声明 Agent 查询工具：`provides` 加 `agent.tool@1`（`mode: "tool"`、`scope: "agent"`），清单再写 `agentTools`（1–4 个工具，每个含 `description` 与 `parameters`）。2 级 `calls` 必须为空且不得声明 `dataAccess`；4 级可按插件授权声明 `calls` / `dataAccess`，但不得声明 `compat`，并须在 `settingsSchema` 提供布尔 `allowAgentQueries`，默认关闭。规则见 `docs/authoring.md`。
 - `protocol.json` 是宿主 `pluginProtocolRegistry.json` 的副本，`_source` 记录来源仓库、提交与 sha256；等级、能力、schema 与大小限制都以它为准，升级协议时重新复制并更新 `_source`。
 
-大小限制：清单 ≤32 KiB；1–3 级 Wasm ≤512 KiB；4 级 `plugin.js` ≤8 MiB；0 级 `theme.json` ≤64 KiB；安装包 ≤16 MiB。
+大小限制：清单 ≤32 KiB；1–3 级 Wasm ≤512 KiB；4 级 `plugin.js` ≤8 MiB；主题 `theme.json` ≤64 KiB，单资源和总资源数按 `protocol.json` 主题策略；安装包 ≤16 MiB。
 
 ## 2. 目录与生成规则
 
 | 文件 | 内容 | 由谁生成 |
 | --- | --- | --- |
 | `index-personas.json` | 人设包 | `scripts/build-index.js` |
-| `index-v5.json` | whale-plugin/1 插件与 0 级主题 | `scripts/build-index.js` |
+| `index-v5.json` | whale-plugin/1 插件与独立主题 | `scripts/build-index.js` |
 
 `index-v5.json` 的条目形状是 `{ manifest, manifestSha256, package: { path, download, sha256, bytes }, display }`，下载地址固定在 `main/packages/<id>-<version>.zip`。
 
@@ -33,7 +33,7 @@
 
 ## 3. 投稿流程
 
-1. 源码放 `plugins/<id>/`：`plugin.json` + 该等级入口；可加 `README.md`（≤64 KiB）、`GUIDE.md`、`market.json`、PNG/JPG/GIF 图片（≤8 张，单张 ≤2 MiB）。
+1. 源码放 `plugins/<id>/`：`plugin.json` + 对应入口（主题为 `theme.json` 与声明资源）；可加 `README.md`（≤64 KiB）、`GUIDE.md`、`market.json`、PNG/JPG/GIF 图片（≤8 张，单张 ≤2 MiB）。
 2. 自检：
 
    ```bash

@@ -16,14 +16,16 @@ for (const file of ['SKILL.md', ...fs.readdirSync(path.join(skill, 'references')
 
 function run(file,args=[],ok=true){const r=cp.spawnSync(process.execPath,[file,...args],{encoding:'utf8',cwd:temp,timeout:15000});assert.equal(r.status===0,ok,`${file} ${args.join(' ')}\n${r.stdout}\n${r.stderr}`);checks++;return r;}
 const select=require(path.join(skill,'scripts/select-level')).select;
-for(const [spec,level] of [[{kind:'theme'},0],[{kind:'integer-tool'},1],[{kind:'text-tool'},2],[{kind:'agent-tool'},2],[{kind:'agent-tool-node',systemNeeds:['network']},4],[{kind:'chat',providers:['chat.prompt@1']},3],[{kind:'chat',providers:['chat.pre_reply@1']},3],[{kind:'text-tool',systemNeeds:['network']},4],[{kind:'text-tool',calls:['status.read@1']},4]]){assert.equal(select(spec).level,level);checks++;}
+assert.equal(select({kind:'theme'}).kind,'theme');assert.equal(select({kind:'theme'}).level,null);checks+=2;
+for(const [spec,level] of [[{kind:'integer-tool'},1],[{kind:'text-tool'},2],[{kind:'agent-tool'},2],[{kind:'agent-tool-node',systemNeeds:['network']},4],[{kind:'chat',providers:['chat.prompt@1']},3],[{kind:'chat',providers:['chat.pre_reply@1']},3],[{kind:'text-tool',systemNeeds:['network']},4],[{kind:'text-tool',calls:['status.read@1']},4]]){assert.equal(select(spec).level,level);checks++;}
 assert.deepEqual(select({kind:'agent-tool'}).required.providers,['agent.tool@1']);assert.throws(()=>select({kind:'agent-tool',systemNeeds:['network']}));checks+=2;
 assert.deepEqual(select({kind:'agent-tool-node',systemNeeds:['network']}).required.providers,['agent.tool@1']);assert.equal(select({kind:'agent-tool-node',calls:['status.read@1']}).level,4);checks+=2;
 assert.equal(select({kind:'text-tool',unsupportedNeeds:['custom launcher sidebar']}).needsSourceInvestigation,true);
 assert.equal(select({kind:'text-tool',calls:['message.submit@1']}).needsSourceInvestigation,true);
 const optional=select({kind:'text-tool',optional:{systemNeeds:['network']}});assert.equal(optional.level,2);assert.equal(optional.withOptional.level,4);assert.equal(optional.optionalTradeoff,true);
 assert.throws(()=>select({kind:'chat'}));assert.throws(()=>select({kind:'text-tool',compilerMissing:true}));
-for(let level=0;level<=4;level++){
+const themeProject=path.join(temp,'theme-project');run(cli,['init',themeProject,'theme']);run(path.join(themeProject,'test.js'));for(const command of ['validate','test','market-check'])run(cli,[command,themeProject]);const themeZip=path.join(temp,'theme-project.zip');run(cli,['pack',themeProject,'--out',themeZip]);run(cli,['validate',themeZip]);assert.equal(JSON.parse(run(cli,['trial',themeZip]).stdout).kind,'theme');checks++;
+for(let level=1;level<=4;level++){
  const project=path.join(temp,'level-'+level);run(cli,['init',project,String(level)]);run(cli,['init',project,String(level)],false);
  const marketFile=path.join(project,'market.json'),marketConfig=JSON.parse(fs.readFileSync(marketFile,'utf8'));
  assert.equal(marketConfig.readme,'README.md');assert.deepEqual(marketConfig.images,[]);checks+=2;
@@ -86,6 +88,6 @@ const corruptCount=Buffer.from(good);corruptCount.writeUInt16LE(3,corruptCount.l
 for(const data of [good.subarray(0,good.length-1),corruptName,corruptCrc,corruptCount]){
  const file=path.join(temp,'bad-'+checks+'.zip');fs.writeFileSync(file,data);run(cli,['validate',file],false);
 }
-const theme=path.join(temp,'level-0','theme.json'),t=JSON.parse(fs.readFileSync(theme));t.colors.text='#ffffff';t.colors.background='#ffffff';fs.writeFileSync(theme,JSON.stringify(t));run(cli,['market-check',path.dirname(theme)],false);
+const theme=path.join(temp,'theme-project','theme.json'),t=JSON.parse(fs.readFileSync(theme));t.colors.text='#ffffff';t.colors.background='#ffffff';fs.writeFileSync(theme,JSON.stringify(t));run(cli,['market-check',path.dirname(theme)],false);
 const badWasm=path.join(temp,'level-2','plugin.wasm');fs.writeFileSync(badWasm,Buffer.from('not wasm'));run(cli,['validate',path.dirname(badWasm)],false);
 console.log(JSON.stringify({ok:true,checks,isolatedCopy:skill,artifactsRetained:temp,independentAI:false}));

@@ -6,7 +6,7 @@
 
 ## AI 插件作者 Skill
 
-[whale-plugin-author](scripts/skills/whale-plugin-author/SKILL.md) 提供独立的 0–4 级模板、源码构建、校验与打包工具。优先最低充分等级，4 级公开能力仍不足才定向调查宿主源码；制作不自动安装、启用或投稿。
+[whale-plugin-author](scripts/skills/whale-plugin-author/SKILL.md) 提供独立的 1–4 级插件及独立主题模板、源码构建、校验与打包工具。优先最低充分等级，4 级公开能力仍不足才定向调查宿主源码；制作不自动安装、启用或投稿。
 
 **分享链接：** [GitHub · whale-plugin-author](https://github.com/Muzi0336/WG-plugins/tree/main/scripts/skills/whale-plugin-author)。
 
@@ -29,7 +29,7 @@ npx skills@1.10.1 add Muzi0336/WG-plugins --skill whale-plugin-author --agent co
 | 文件                                                                 | 内容                                                      |
 | ------------------------------------------------------------------ | ------------------------------------------------------- |
 | `index-personas.json`                                              | 人设包（`plugin.json` + `persona.json`，纯数据，不执行代码）           |
-| `index-v5.json`                                                    | `whale-plugin/1` 插件目录，包含 0 级主题与 1–4 级可执行插件              |
+| `index-v5.json`                                                    | `whale-plugin/1` 插件目录，包含独立主题与 1–4 级可执行插件              |
 | `packages/<id>-<version>.zip`                                      | 安装包，按版本不可覆盖                                             |
 | `plugins/<id>/`                                                    | 作者源码与展示资料（`plugin.json`、入口、README、可选 `market.json` 与图片） |
 | `protocol.json`                                                    | 宿主注册表副本，`_source` 记录来源仓库、提交与 sha256                     |
@@ -38,20 +38,21 @@ npx skills@1.10.1 add Muzi0336/WG-plugins --skill whale-plugin-author --agent co
 
 `index-v5.json` 由 `scripts/build-index.js` 从 `plugins/` 和 `packages/` 生成，任何人都不手改目录文件。创作、适配和投稿分别见 [作者指南](docs/authoring.md)、[适配检查](docs/adaptation.md) 和 [投稿指南](docs/submission.md)。
 
-## 2. whale-plugin/1：等级与包结构
+## 2. whale-plugin/1：插件等级与独立主题
+
+数字等级仅用于普通插件（1–4）。主题使用独立 `kind: "theme"` 清单，固定 `theme.json` / `theme-runtime`，不得声明数字 `level`；它支持全局外观、所有页面 UI 与壁纸。旧 0 级及数字等级伪装主题格式不兼容。
 
 | 等级 | 入口 | 运行时 | 能做什么 | 授权 |
 | --- | --- | --- | --- | --- |
-| 0 | `theme.json` | `theme-data` | 纯数据主题，只改启动器外观，没有执行体 | 无 |
 | 1 | `plugin.wasm` | `wasm-restricted` | 手动整数工具 `tool.run@1` | 无 |
 | 2 | `plugin.wasm` | `wasm-restricted` | 手动文本工具 `tool.run@1` | 无 |
 | 3 | `plugin.wasm` | `wasm-restricted` | 文本工具 + 回复草稿增强，可申请当前聊天最近 12 条或系统提示词 | 启用时确认聊天访问 |
 | 4 | `plugin.js` | `node-full` | 现有扩展点 + 清单声明的宿主能力 `calls` | 启用时确认完整系统权限 |
 
-- 安装包 ZIP 根目录只有 `plugin.json` 和该等级的一个入口文件；README、源码、密钥、图片都留在 `plugins/<id>/`，不打进 ZIP。
-- 清单必须写 `format: "whale-plugin/1"`、`level`、`id`、`entry`、`runtime`、`provides`；4 级的 `calls` 只能取 `protocol.json` 里 4 级白名单内的能力，1–3 级 `calls` 必须为空。
+- 普通插件 ZIP 根目录只有 `plugin.json` 和对应等级入口；主题 ZIP 包含 `plugin.json`、`theme.json` 及清单引用的 `background/`、`ui/` 本地资源。README、源码、密钥、市场展示图片留在 `plugins/<id>/`，不打进 ZIP。
+- 插件清单必须写 `format: "whale-plugin/1"`、`level`、`id`、`entry`、`runtime`、`provides`；主题写 `kind: "theme"` 且不写 `level`。4 级的 `calls` 只能取 `protocol.json` 里 4 级白名单内的能力，1–3 级 `calls` 必须为空。
 - `protocol.json` 是宿主 `pluginProtocolRegistry.json` 的副本，等级、能力、模式/作用域、输入输出 schema 和大小限制都以它为准；升级协议时重新复制并更新 `_source`。
-- 0 级主题只描述颜色、字体、间距与圆角，不描述布局、页面或行为；1–3 级是受限 Wasm，没有网络、文件、进程能力；4 级以当前 Windows 用户身份运行，不是沙箱。
+- 主题是独立类型，支持全局外观、全页面 UI surface 与壁纸；1–3 级是受限 Wasm，没有网络、文件、进程能力；4 级以当前 Windows 用户身份运行，不是沙箱。
 
 ## 3. 作者流程
 
@@ -60,7 +61,7 @@ npx skills@1.10.1 add Muzi0336/WG-plugins --skill whale-plugin-author --agent co
 ```text
 plugins/<id>/
   plugin.json          # 清单
-  theme.json           # 0 级入口；1–3 级是 plugin.wasm；4 级是 plugin.js
+  theme.json           # 主题入口；1–3 级是 plugin.wasm；4 级是 plugin.js
   README.md            # 可选，卡片展示用，不进 ZIP
   market.json          # 可选展示元数据，不进 ZIP
   preview.png          # 可选配图，最多 8 张，单张不超过 2 MiB，不进 ZIP

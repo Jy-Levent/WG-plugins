@@ -2,13 +2,13 @@
   "version": "1.1.2",
   "host": {
     "repo": "https://github.com/Muzi0336/whale_girl",
-    "commit": "75e0b3996e005c6bcd9352a1e8cf6f6fe6486ded",
+    "commit": "be7d0646c4e21e9e861594ad880be6294fa6db65",
     "path": "src/services/pluginProtocolRegistry.json",
-    "sha256": "719cf32a60071cd180c95e1253ed6fd53e415c9ab15a007f78507a88a2603f30",
-    "copiedAt": "2026-12-09",
+    "sha256": "39d776b4ba283b6b45f3e275b2d17fc97e98979c0f4a5942a6aacc41dcc939df",
+    "copiedAt": "2026-12-13",
     "commitNote": "同步固定宿主提交的注册表、清单校验与受限 Wasm 实现；作者文档按当前市场规则维护。"
   },
-  "marketCommit": "becbfdf9e5a150a9d47e98d65cc2d0255e02a1619506a2f02fb5094b9d8f5e0c",
+  "marketCommit": "7be862f85f97f276ec8f9be451fd836e43707558283a89eb284dc5933c7c2be1",
   "upstream": [
     {
       "source": "scripts/plugin-cli.js",
@@ -19,20 +19,20 @@
     {
       "source": "src/services/pluginProtocol.js",
       "file": "scripts/lib/pluginProtocol.js",
-      "sha256": "0913d3c77aaefcb1d331d2d17d5ea8e4a7ba1992674b630ac836b245b2166729",
-      "commit": "75e0b3996e005c6bcd9352a1e8cf6f6fe6486ded"
+      "sha256": "4b2a44d1c01d933f38def172eac60267b248ead459af470a859839099f16b50c",
+      "commit": "be7d0646c4e21e9e861594ad880be6294fa6db65"
     },
     {
       "source": "src/services/unifiedWasm.js",
       "file": "scripts/lib/unifiedWasm.js",
       "sha256": "310efc7c79f9a477835494126dde17ac29e61c44b9ab950c9b484fd53a4a4a4c",
-      "commit": "75e0b3996e005c6bcd9352a1e8cf6f6fe6486ded"
+      "commit": "be7d0646c4e21e9e861594ad880be6294fa6db65"
     },
     {
       "source": "src/services/pluginProtocolRegistry.json",
       "file": "scripts/lib/pluginProtocolRegistry.json",
-      "sha256": "719cf32a60071cd180c95e1253ed6fd53e415c9ab15a007f78507a88a2603f30",
-      "commit": "75e0b3996e005c6bcd9352a1e8cf6f6fe6486ded"
+      "sha256": "39d776b4ba283b6b45f3e275b2d17fc97e98979c0f4a5942a6aacc41dcc939df",
+      "commit": "be7d0646c4e21e9e861594ad880be6294fa6db65"
     },
     {
       "source": "docs/插件协议.md",
@@ -52,32 +52,32 @@
     "independentAI": "not-run",
     "officialRemoteInstall": "passed at 6cef87f6b13b46fae936a408c3f42cf9f91883a5 via skills@1.10.0; see verification.json for scope"
   },
-  "hostVersion": "4.3.1",
+  "hostVersion": "4.5.0",
   "hostEpoch": 1,
   "marketUpstream": [
     {
       "file": "validate.py",
-      "sha256": "a5e45c0e747e5ff89a6282a4efa2f08b7215dc91202ebf04cb987b42ed10ed36"
+      "sha256": "1714811ff942d0b6b88f23e91f5dbbc264ddee8bdb0474e6debf9ca425af2a4a"
     },
     {
       "file": "protocol.json",
-      "sha256": "274f42cf3aa81d41418dcc3612d4837f47d474d7ebb0c144d2362abefd707c14"
+      "sha256": "bdb1a6f428d7dec55d5c3600a9d5128ceb3d1f9447bab41ace0948df59fd493e"
     },
     {
       "file": "docs/submission.md",
-      "sha256": "21a6844d73e29bd4c92a2d595eda0843eefec160f296087c595030e7125936c3"
+      "sha256": "f8e6869053951fe6034b60f2ba976563fe40bf9657a40b0c4cc2b765a1265048"
     },
     {
       "file": "security/README.md",
-      "sha256": "ac5c39d5dbc3c5b32a972c3f01ff667e988bf1748f5ff2f77eae66ba02f43f1c"
+      "sha256": "f1d50883aee9abc965b84ec27a2b8dba6d35a13d08332e4bc01fc94d81456d9b"
     },
     {
       "file": ".github/workflows/security.yml",
-      "sha256": "ae173d03cf5a17f41b1d1dbc060f6fe143510c000da30b6baae51c8cb91f3802"
+      "sha256": "b28fe01aea4929cda202cb72d50ec2606e1c56f34437eb5e348446ac418b1aa1"
     },
     {
       "file": ".github/workflows/index.yml",
-      "sha256": "94e6c24da955758cba08c22911efc56588dad7c838202e59ddd380983cd1744a"
+      "sha256": "e99c659555280fde54ac935a4d62fa64058351787628384aa0ea186f3f059252"
     },
     {
       "file": ".github/workflows/validate.yml",
@@ -86,13 +86,8 @@
   ],
   "contentHashes": {
     "LICENSE": "7859fd3e0031dae28e146820427050c1976843048b4f43c7cb6ee0b241c8791c",
-    "SKILL.md": "6d4e65a4751a229cd251c3d4d47deba910d6d0823ef399b049dc467c839ba669",
+    "SKILL.md": "8558adb197f6719be15e213d4167089674fce0f6564f95fd3ce6a1665e8a6f3f",
     "agents/openai.yaml": "d4b9011e6a30222b9413afb927a268e3f7c2296890e3a46d54c5108ad7446829",
-    "assets/templates/0/README.md": "cfed38f66bbe8c7219945f6bacc0b9f691de6b590e010e1638541b55a5a87056",
-    "assets/templates/0/market.json": "28e568e1f8914bfafdf4a86cf682a18ee759f5b433643182059a96c2d55126c0",
-    "assets/templates/0/plugin.json": "db9ea0543ea814526393cb70e02935c32031bbd4513c655b1879399a8f01b610",
-    "assets/templates/0/test.js": "cd65bb3ffa7749da79ff2b84d967a586513a8399caecfe89bef02be34a8ba044",
-    "assets/templates/0/theme.json": "527b95ae98c134d42fef697e5d57071d126dfa7d7d43c037def4d2419c914d1a",
     "assets/templates/1/README.md": "00451dc54de6f51e9ed46a91809d5b2772cda3966143bb450c408bcd304194b4",
     "assets/templates/1/build-c.js": "41baeef07bb0f52dca1c8dba44dc4f5e5dc10598285de12fca9aff507c9e4b96",
     "assets/templates/1/build.js": "8b5ee52b8cf465ee7ff2cf34cb656881c90071a9acc5afb7283be67c862af984",
@@ -138,29 +133,35 @@
     "assets/templates/scheduled-task/plugin.js": "432a36206c676d24cb797f790569893539c4f0365568aed848604ec64eccd729",
     "assets/templates/scheduled-task/plugin.json": "d812b6af0d9596a17d8d421ac8f9a339d49729883cdf3ca2f9139e53510d51ff",
     "assets/templates/scheduled-task/test.js": "2daa4d74c3c49a32ecb54cebaecdc4ca52fae2a7092853d4d4d8b3258d8444ed",
-    "protocol.json": "274f42cf3aa81d41418dcc3612d4837f47d474d7ebb0c144d2362abefd707c14",
-    "references/adaptation.md": "9cc1eda0751a380be58d7c9c2fd3e009e2213f0bc1156903ee876800880ee17a",
+    "assets/templates/theme/README.md": "5c9cf7861ef398d9300767e1c025f813ccd8689d3813f9c702bbede846edd1ef",
+    "assets/templates/theme/market.json": "28e568e1f8914bfafdf4a86cf682a18ee759f5b433643182059a96c2d55126c0",
+    "assets/templates/theme/plugin.json": "657b695337c2af72af41bdca85c2111dd47442e83dde9bb99a7cf7fbcc7fd8b2",
+    "assets/templates/theme/test.js": "d9adf8477f959665d6b55f62eb31e3aa3249812fe4027ccaa933ecdc59a335de",
+    "assets/templates/theme/theme.json": "af40357a233335f5bf5b0b137220af5a30cc1fa0e6f5b7e31a87ab360cbf2390",
+    "assets/templates/theme/ui/page.html": "4b0f9aa6a68ef44d4f9351e4179e2b78faecb1537ad856b5a54143ad5092f0de",
+    "protocol.json": "bdb1a6f428d7dec55d5c3600a9d5128ceb3d1f9447bab41ace0948df59fd493e",
+    "references/adaptation.md": "e28bda7f0f0b33e0d239bdb05fea5b759764978c8594156c53d84954073c5df4",
     "references/agent-tools.md": "aa8eadb6124352e506b6afc3edb7ce69e8d89d15c253538fda593680bb28447d",
-    "references/authoring.md": "3fe45aebcd9d1ff32dbb4403b36f35f60dcf650dac619db73c2eaf3b614c893d",
+    "references/authoring.md": "41c601133217fb8a5f809bdeec5fed5f2f4e8f6769b6edd468430b4293d09ede",
     "references/host-capabilities.md": "b6fdcfc5207b5798870f328a48d2820410ae0f1299f5bedf3a058a3be69d30db",
-    "references/market.md": "0dee9a5cd6e816ba08fc14c8afe5f04f6c8758abd4a0b02476f9993f588a2152",
+    "references/market.md": "97e93b18322022ace25d75097c1dddee5c1f302f460c8b0be57e1a105497e9ae",
     "references/node-plugins.md": "424a0d0602270e22cf283d28d52049b004c910440b8dd39e3dc422cebe6216e3",
     "references/plugin-parity.md": "edd69fba1147d145bd3097ea16406a947fc2b1b758f384f4490c0aa1046d6f19",
-    "references/protocol.md": "3b82389e4586763cd2cb1f63061bd36c1a326a89017bcac4cfec1c4e17e8387c",
-    "references/submission.md": "83f552d92f8adea4f755ce00368e5a88427361b5ccc831296c6a5a1ce07075b2",
-    "references/workflow.md": "1bef6c4b23c24ec4afd34cb6fd27a60142efd04eaaf5c8a5055142c2e8c1524f",
-    "scripts/author.js": "4d2e1dfeefe999c1ae0eb5a59f0e6fa7372dada32fe9577846e3e7f89befb08a",
+    "references/protocol.md": "bd9cdd1d6ecbd3cde9546688ba756503c80664b15c171b0e1bc579136e0a516d",
+    "references/submission.md": "44b83ed905da6057cfa64fe5d4894c91d0adb3ab61904dd84fa888be91073f2e",
+    "references/workflow.md": "0b1ce284c0b3c94e622e58439b83a7aca02d156b9fceda025155cf19299f27c8",
+    "scripts/author.js": "fee656c0a792146099c3038c8c2547d7cadb0ccd17debe5935b5107c835b2539",
     "scripts/install.py": "d8b408536ac0b52f537185fc5a36e7ccf76416240654614983f130571517defd",
-    "scripts/lib/host-cli.js": "dc4c7d214a30959811fabc89e059de3dcbd1cfa270aebb275563220892e8a789",
-    "scripts/lib/market-validate.py": "a5e45c0e747e5ff89a6282a4efa2f08b7215dc91202ebf04cb987b42ed10ed36",
-    "scripts/lib/pluginProtocol.js": "2dcf062361d2abac31d59677d18c6213172e4f272e3295500eae8c129d66e9dc",
-    "scripts/lib/pluginProtocolRegistry.json": "719cf32a60071cd180c95e1253ed6fd53e415c9ab15a007f78507a88a2603f30",
-    "scripts/lib/protocol.json": "274f42cf3aa81d41418dcc3612d4837f47d474d7ebb0c144d2362abefd707c14",
+    "scripts/lib/host-cli.js": "13b0e4559719f0f8c444c73350551248fd3c0e135d0daf19141432a9f6ca02bc",
+    "scripts/lib/market-validate.py": "1714811ff942d0b6b88f23e91f5dbbc264ddee8bdb0474e6debf9ca425af2a4a",
+    "scripts/lib/pluginProtocol.js": "c724d56a96b320d406183df8eb8913803e46081b9e36704bd5ea76ee0e879341",
+    "scripts/lib/pluginProtocolRegistry.json": "39d776b4ba283b6b45f3e275b2d17fc97e98979c0f4a5942a6aacc41dcc939df",
+    "scripts/lib/protocol.json": "bdb1a6f428d7dec55d5c3600a9d5128ceb3d1f9447bab41ace0948df59fd493e",
     "scripts/lib/unifiedWasm.js": "310efc7c79f9a477835494126dde17ac29e61c44b9ab950c9b484fd53a4a4a4c",
-    "scripts/market-check.py": "5d0732a841b205522d5b160efe41ef32dd45275eadffe80f705f24cf0aec788c",
-    "scripts/select-level.js": "c6d9dd4d4d96c67d9cbf69e86b79d3e0df7ac16ff5292e8c5ce2fc88cda076d5",
+    "scripts/market-check.py": "10b0b7312d3c566460f9d816cfaaa198dca415bd27d5380a28021cae6843ab08",
+    "scripts/select-level.js": "eac4b416c9f5b6d5d89379081cffcb13349c803c42318d559654ecf9bdbbeb69",
     "scripts/verify-sources.js": "03847a43fd6d82383ee2df21093541d47a58cc8899229ef8288ac0426847bd48",
-    "verification.json": "d56d6a1b100b6f2c067a876e6adb56947cb87a925124e6a30f39d031885d87ee"
+    "verification.json": "58753994f64f8a660889b8a81b8cf49cd5ec25b17e385a1833e8d1e9da27e296"
   },
   "maintenancePathReason": "Trusted gate allows scripts/ maintenance paths, not a new top-level skills/ directory; no gate changes."
 }

@@ -1,24 +1,22 @@
 # 鲸鲸插件协议（whale-plugin/1）
 
 本文件是当前唯一在用的插件协议。新创作和市场投稿只使用 whale-plugin/1；旧 Api 不作为创作接口，历史包仅可由客户端显式兼容映射或同 ID 新包迁移。纯数据人设包继续支持。
-协议适用范围：鲸鲸 4.3.0 起的 whale-plugin/1。本 skill 随附固定提交的作者契约；注册表、清单校验与受限 Wasm 实现一起同步，来源见 source.json。宿主 main 的开发契约不等于已发布客户端已经支持；投稿流程以 [市场与安装](market.md) 为准。
+协议适用范围：鲸鲸 4.5.0 起的 whale-plugin/1。本 skill 随附固定提交的作者契约；注册表、清单校验与受限 Wasm 实现一起同步，来源见 source.json。宿主 main 的开发契约不等于已发布客户端已经支持；投稿流程以 [市场与安装](market.md) 为准。
 
-协议分五级：0 级是纯数据主题（`theme-data`，没有执行体、没有能力、不需要授权），1–4 级是可执行插件。
-0 级主题是 4.3.0 新增的协议等级，不是旧 Api 的延续。
+协议有四个数字插件等级（1–4）；主题为 `kind: "theme"` 的独立资源/UI 包，不占插件等级。旧 `level: 0`、`theme-data` 和以数字等级伪装的 `theme-runtime` 包均不兼容。
 
 ## 1. 包里有什么
 
-ZIP 根目录只能有 `plugin.json` 和该等级的入口。`level` 是必填整数，不是旧 API 版本号：
+普通插件 ZIP 根目录只能有 `plugin.json` 和等级入口；主题另允许 `theme.json` 与声明的 `background/`、`ui/` 资源。普通插件 `level` 是 1–4 的必填整数：
 
 | 等级 | 入口与环境 | 允许的能力 |
 | --- | --- | --- |
-| 0 | `theme.json` / `theme-data` | 无：`provides`、`calls` 必须为空，不执行任何代码 |
 | 1 | `plugin.wasm` / `wasm-restricted` | 手动整数工具 `tool.run@1` |
 | 2 | `plugin.wasm` / `wasm-restricted` | 手动 UTF-8 文本工具 `tool.run@1` 或只读 Agent 工具 `agent.tool@1` |
 | 3 | `plugin.wasm` / `wasm-restricted` | `tool.run@1`、`chat.reply@1`、`chat.pre_reply@1`(gate)、`chat.prompt@1`、`chat.before_send@1`、`chat.received@1`(observe)；可申请 `chat.history` / `model.prompt` |
 | 4 | `plugin.js` / `node-full` | 注册表允许的 provider：`tool.run@1`、`agent.tool@1`、`chat.generate@1`、`chat.reply@1`、`chat.handle@1`、`chat.search@1`、`task.tick@1`、`chat.pre_reply@1`、`chat.prompt@1`、`chat.before_send@1`、`chat.dispatched@1`、`app.start@1`、`app.stop@1`、`chat.received@1`；另加声明的 `calls` |
 
-0 级主题包只允许 `plugin.json` + `theme.json` 两个文件，入口上限 64 KiB；没有 `plugin.wasm` / `plugin.js`，也没有任何宿主调用。
+独立主题清单写 `kind: "theme"`、`runtime: "theme-runtime"`、`entry: "theme.json"`，不得写 `level`、`settingsSchema`、`dataAccess` 或插件能力；主题资源总量、路径和大小受市场协议限制。
 
 等级、执行类与授权集合是不同维度。`level` 决定入口文件、运行时、ABI，以及清单能声明哪些 provider/call；具体启用了哪些 provider、哪些宿主调用和哪些聊天数据，由授权记录另外决定。1 级与 2 级只是同一个受限 Wasm 边界里的 ABI/入口能力差异（整数返回值与 UTF-8 文本 ABI），不是新的安全边界，也不表示 2 级比 1 级拥有更多系统权限。
 
@@ -80,50 +78,16 @@ ZIP 根目录只能有 `plugin.json` 和该等级的入口。`level` 是必填�
 - 未知字段直接拒绝；`format`、`runtime`、`entry` 必须与上面一致。
 - `id` 小写字母开头，只含小写字母、数字和短横线，最长 48。
 - `version` / `minAppVersion` / `maxAppVersion` 为三段或四段数字版本。只写 minAppVersion 表示跟随该代次的更新，不要求每个补丁都改包；只在确认更高版本不兼容时设 maxAppVersion，或用 appCompatibility 按代次列范围，不臆造上限。
-- 0 级：`level` 为 0，`entry` 固定 `theme.json`，`runtime` 固定 `theme-data`，`provides` 必须是空对象、`calls` 必须是空数组，
-  不得声明 `settingsSchema` / `dataAccess`；`minAppVersion` 必填且不得低于 4.3.0（旧启动器不认识 0 级）。
-- 兼容宿主代次用 `appEpoch`（1 或 2）或 `appCompatibility` 数组；不写时按旧代（`appEpoch: 1`）比较。
-  它只描述「哪个鲸鲸版本能装」，与插件协议版本无关。
-- `provides` 至少一项，键必须是下表能力 ID，`mode` / `scope` 必须在该能力允许范围内（0 级例外：必须为空）。
-- `calls` 是允许插件回调宿主的能力 ID；没写的能力一律不可调用。
-- `settingsSchema` 关键字以 `registry.settingsSchema.supportedKeywords` 为准：除基础类型、范围、枚举与注解外，还支持 `format`、`step`、`items`、`minItems`、`maxItems`；类型支持数组。根节点必须是 `object`，最大深度 8（0 级不得声明）；不支持 `default`，代码里兜底并写明默认值。
-  `title` 最长 40 个字符且不能全空白，`description` 最长 200 个字符；两者只允许字符串，且不能包含控制字符及指定双向文本标记（注册表 `settingsSchema.annotations.forbiddenRanges`）；超长或含禁用字符会被拒绝。
-- `executionTimeoutMs` 取值 100–120000，默认 30000。
-- `compat` 只允许 `"api3"`，且必须同时是 3 级、`runtime: wasm-restricted`；它只改变 3 级 Wasm 的输入信封：旧 Api3 信封 `{api, hook, message, now, lastBot, state, settings, decision, text/system, history}`，其中 `state` 是真实的会话 state（无则 `{}`），并接受旧 `whale` 导入别名；不改变 `provides`、`calls`、授权与输出校验。普通新插件不要写。声明此兼容格式时，`provides` 的每个能力都必须有注册表 `manifest.compat.hooks` 映射；例如 `tool.run@1` 没有旧 hook，清单校验会拒绝该组合，避免安装成功后首次调用才失败。
+### 独立主题包（`kind: "theme"`）
 
-### 2.1 0 级主题包（`theme.json`）
+主题是全局 UI 包，不属于数字等级。`theme.json` 保留颜色、字体、间距、圆角和对话框 token，并支持 `background` 动态/静态壁纸及 `ui.surfaces` 页面覆盖。页面 `pages: ["*"]` 可覆盖 status、persona、stickers、voice、moments、reminders、bridge、diagnostics、plugins、settings。
 
-主题包只描述外观，不描述布局、页面或行为。`theme.json` 是唯一内容，必须与清单 `id` 相同：
+主题清单固定 `entry: "theme.json"`、`runtime: "theme-runtime"`，不得写 `level`、`provides`、`calls`、`settingsSchema`、`dataAccess` 或 Agent/Node 执行字段。包除 `plugin.json`、`theme.json` 外只含入口引用的 `background/` 或 `ui/` 文件；路径必须安全、资源必须完整且无未声明文件。详细 schema 与资源限制见 `protocol.json` 及宿主 `launcher_flutter/docs/theme-packages.md`。
 
-```json
-{
-  "schema": 1,
-  "id": "mint",
-  "name": "薄荷",
-  "author": "你的名字",
-  "version": "1.0.0",
-  "colors": {
-    "accent": "#6FD6C0", "background": "#07120F", "surface": "#101B18",
-    "text": "#F2FAF7", "muted": "#9FB3AD", "border": "#243140", "field": "#0C1714"
-  },
-  "font": { "family": "Microsoft YaHei UI", "scale": 1.05 },
-  "metrics": { "corner": 12, "spacing": 1.05 },
-  "dialog": { "surface": "#101B18", "border": "#243140", "corner": 12 }
-}
-```
+`background.image` 与 `background.html` 二选一；HTML 可配 `script` 实现动态壁纸。页面引擎为 `widget`、`dart`、`html`，`replace` / `overlay` 只作用于页面主体；宿主保留导航与危险操作确认。HTML/JS 是可执行数据，客户端隔离 WebView；可信市场门禁只静态校验，绝不执行候选 HTML/JS。
 
-- 顶层只允许 `schema`、`id`、`name`、`author`、`version`、`colors`、`font`、`metrics`、`dialog`；未知字段整包拒绝。
-- `schema` 固定 1；`id` 必须等于 `plugin.json` 的 `id`；`name` 必填，`author` / `version` 可省略。
-- `colors` 只允许 7 个语义键：`accent`、`background`、`surface`、`text`、`muted`、`border`、`field`；
-  值为 `#RRGGBB` 或 `#AARRGGBB`。`Ok/Warn/Bad` 等安全信号色和顶栏颜色不开放。
-- `font.family` 只能取内置白名单（`Microsoft YaHei UI`、`Microsoft YaHei`、`Segoe UI`、`SimSun`）；
-  `font.scale`、`metrics.spacing` 为 0.85–1.15；`metrics.corner`、`dialog.corner` 为 0–24。
-- 文件上限 64 KiB、严格 UTF-8、JSON 深度 8；启用时再校验最终对比度（正文 4.5、强调色 3），不达标不应用。
-- 主题包**不包含页面样式**：`launcher-pages.json` 是启动器本地文件（页面密度/字号与区块显隐），
-  不随插件包分发，也不通过市场投稿。主题也不开放布局、导航或安全确认弹窗。
-- 0 级没有执行体：安装、启用都不执行代码，不产生授权记录；启用 = 应用外观，停用 = 恢复内置，卸载会一并撤销当前主题。
+旧 `level: 0`、`theme-data` 和 `level: 1 + theme-runtime` 一律拒绝，不做兼容迁移。当前市场没有已发布的 0 级主题包需要转换。
 
-**校验发生在哪一步（0 级主题）**：作者 CLI 的 `validate` / `test` / `pack` 只检查文件大小、JSON 对象、`schema: 1`、`theme.json.id` 与清单一致和 ZIP 结构；**不检查**颜色、字体白名单、缩放/圆角数值、对比度，也不检查最低客户端版本。这些在启动器侧：安装/读取包时校验 token 白名单与数值、字体、`theme.json` 与清单一致及 0 级最低版本（4.3.0），启用时再按最终配色校验对比度。CLI 通过不等于启动器会接受。
 ## 3. 扩展点
 
 | 能力 ID | 允许模式 | 允许作用域 | 何时调用 | 数据边界 |
@@ -734,7 +698,7 @@ node -e "const r=require('./protocol.json').registry; console.log(JSON.stringify
 ## 5. 授权、执行与撤销
 
 - 安装不执行任何代码，也不产生授权。
-- 0 级纯数据主题没有执行体：安装与启用都不签发授权、不占执行 Worker，也不经过内核或插件总开关；启用/停用只切换启动器外观。
+- 主题通过启动器主题管理器启用/停用，不进入数字插件授权/Worker；其 HTML/JS 资源仍是可执行内容，按隔离 WebView 运行。
 - 3 级启用时，只要用户选中的 provider 里包含 `chat.reply@1`、`chat.pre_reply@1`、`chat.prompt@1`、`chat.before_send@1`、`chat.received@1` 任一聊天内容类能力，就要确认聊天访问（读取当前消息/系统提示词/历史与发送前改写范围）；4 级启用时须确认完整系统权限。授权记录绑定等级、插件 ID、安装包摘要、入口摘要、授权代次、
   批准的 provider 列表、call 列表、dataAccess 列表与设置快照。
 - 启用时可逐项勾选清单声明的 provider、call 与 dataAccess；三个批准列表都必须是清单/注册表允许的唯一子集，空列表合法。初次启用默认保留 provider 以维持插件主功能，但宿主 call 与额外聊天数据默认不选，需要用户主动开启；未选时插件可能无法完整工作。宿主未启用的 call 不能写入授权，也不能到达 `host.call`。旧版全量授权继续可读。
@@ -776,7 +740,7 @@ node <skill>/scripts/author.js trial <ZIP>
 ## 7. 安装、更新与卸载
 
 - 启动器「插件市场 → 从本地安装」选择 ZIP；确认框会显示提供者、版本、声明的 provider、calls 和作者变化。
-- 0 级主题安装后在「已安装」卡片里启用/停用/卸载：启用 = 应用外观，停用 = 恢复内置，卸载会先撤销当前主题；不需要打开插件总开关，也不需要启动内核。
+- 独立主题安装后通过主题管理器应用/停用/卸载；应用主题不得改变宿主导航或跳过安全确认。
 - 旧版独立 `data/launcher-theme.json`会在免责声明放行后登记为 0 级主题插件（`legacy-theme-<视觉摘要前 8 位>`）。现有外观数据保留在主题快照中，快照同时记录选中的插件 ID，重复打开不会重复迁移。
 - 首次进入插件市场必须先阅读页内免责声明：全文滚到底并停留满 10 秒才能确认，确认与正文摘要一起保存到本机；正文更新后旧确认自动失效，需要重新阅读。
 - 在插件卡片启用：1–4 级都会写入授权记录；1–2 级没有额外权限弹窗，3 级在声明任一聊天内容类能力（`chat.reply@1`/`chat.pre_reply@1`/`chat.prompt@1`/`chat.before_send@1`）时确认聊天访问，4 级确认完整系统权限。插件总开关（`features.plugins`）默认关闭。此前未声明 `level` 的开发版包须更新清单、重新打包并重新授权，不会被自动升为 4 级。
@@ -785,10 +749,10 @@ node <skill>/scripts/author.js trial <ZIP>
 
 ## 8. 投稿
 
-投稿目标固定为 `Muzi0336/WG-plugins:main`。作者交 `plugins/<id>/plugin.json`、该等级入口、`packages/<id>-<version>.zip` 和可审核的源码说明；目录条目、下载地址与 SHA-256 由市场 CI 生成，不要手改 `index*.json`。同一 id 只能升版本、作者不变，已发布版本包不覆盖。0 级主题与 1–4 级插件走同一套目录与校验规则。
+投稿目标固定为 `Muzi0336/WG-plugins:main`。作者交 `plugins/<id>/plugin.json`、该等级入口、`packages/<id>-<version>.zip` 和可审核的源码说明；目录条目、下载地址与 SHA-256 由市场 CI 生成，不要手改 `index*.json`。同一 id 只能升版本、作者不变，已发布版本包不覆盖。独立主题与 1–4 级插件走同一目录与可信校验流程，但主题使用自己的 kind/runtime/resources schema。
 
 ## 9. 旧启动器兼容
 
-- 0 级主题要求 4.3.0 及以上：旧启动器不认识 `level: 0` / `theme-data` / `theme.json`，会拒绝安装或标记版本不兼容。
+- 主题要求 4.5.0 及以上；旧 0 级和数字等级伪装主题清单不兼容，升级协议后拒绝旧清单，不自动迁移。
 - 页级样式 `launcher-pages.json` 只由启动器读取，旧启动器忽略该文件，默认外观与顺序不受影响。
 - 新启动器仍能读入旧格式 `launcher-theme.json`。迁移后的快照包含插件 ID，旧启动器无法读取这一新格式。

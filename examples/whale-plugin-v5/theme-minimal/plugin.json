@@ -1,14 +1,12 @@
 {
   "format": "whale-plugin/1",
-  "level": 0,
-  "id": "example-theme",
+  "kind": "theme",
+  "id": "theme-minimal",
   "name": "示例薄荷主题",
   "author": "Your Name",
   "version": "1.0.0",
-  "minAppVersion": "4.3.0",
-  "description": "示例：纯数据主题插件，无执行体、无系统权限",
+  "minAppVersion": "4.5.0",
+  "description": "示例：独立全局主题，覆盖所有启动器页面",
   "entry": "theme.json",
-  "runtime": "theme-data",
-  "provides": {},
-  "calls": []
+  "runtime": "theme-runtime"
 }

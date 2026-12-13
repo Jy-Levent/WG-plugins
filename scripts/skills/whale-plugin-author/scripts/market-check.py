@@ -11,8 +11,23 @@ m = v.strict_loads(raw, 'plugin.json')
 v.check(len(raw) <= r['limits']['maxManifestBytes'], 'manifest too large')
 v.check_v5_manifest(m, r, str(directory))
 entry = (directory/m['entry']).read_bytes()
-v.check(len(entry) <= r['levels'][str(m['level'])]['maxEntryBytes'], 'entry too large')
-if m['level'] == 0: v.check_theme(entry, m['id'], 'theme.json')
-if m['level'] in (1,2,3): v.check_wasm(entry, m['level'], 'plugin.wasm', bool(m.get('compat')))
+is_theme = m.get('kind') == 'theme'
+policy = r['themes'] if is_theme else r['levels'][str(m['level'])]
+v.check(len(entry) <= policy['maxEntryBytes'], 'entry too large')
+if is_theme:
+    assets = v.check_theme(entry, m['id'], 'theme.json')
+    packed = set()
+    background = v.strict_loads(entry, 'theme.json').get('background') or {}
+    for root_name in ('background', 'ui'):
+        root_path = directory/root_name
+        if root_path.exists():
+            for file in root_path.rglob('*'):
+                v.check(not file.is_symlink(), 'theme symlinks are forbidden')
+                if file.is_file():
+                    relative = file.relative_to(directory).as_posix(); packed.add(relative)
+                    limit = policy['maxBackgroundBytes'] if relative == background.get('image') else policy['maxAssetBytes']
+                    v.check(relative in assets and 0 < file.stat().st_size <= limit, 'invalid/unreferenced theme asset: '+relative)
+    v.check(packed == assets, 'declared theme assets must exactly match package files')
+elif m['level'] in (1,2,3): v.check_wasm(entry, m['level'], 'plugin.wasm', bool(m.get('compat')))
 v._display(directory.parent.parent, directory, m)
 print(json.dumps({'ok':True,'scope':'local manifest/entry; not official CI or approval','executed':False}))

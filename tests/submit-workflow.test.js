@@ -19,7 +19,7 @@ for (const [example, id] of [['tool-node', 'docs-tool'], ['theme-minimal', 'docs
       const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
       manifest.id = id;
       fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + '\n');
-      if (manifest.level === 0) {
+      if (manifest.kind === 'theme') {
         const themeFile = path.join(source, 'theme.json');
         const theme = JSON.parse(fs.readFileSync(themeFile, 'utf8'));
         theme.id = id;
