@@ -139,7 +139,6 @@ function manifestFrom(raw) {
   const unknown = Object.keys(manifest).filter(key => !manifestRules.allowed.includes(key));
   if (unknown.length) throw new Error(`plugin.json 含未知字段 ${unknown.join('、')}`);
   // 先跑带具体字段名的同源 schema 校验，作者能看到是哪个注解/字段不合法，而不是统一报错。
-  if (manifest.level === 0 && owns(manifest, 'settingsSchema')) throw new Error('0 级纯数据主题不允许 settingsSchema');
   if (owns(manifest, 'settingsSchema') && object(manifest.settingsSchema)) settingsSchema(manifest.settingsSchema);
   try { checked = validateManifest(Buffer.from(source)); }
   catch (error) {
@@ -162,9 +161,7 @@ function manifestFrom(raw) {
   if (owns(manifest, 'maxAppVersion')) {
     check(compareVersion(manifest.maxAppVersion, manifest.minAppVersion) >= 0, 'maxAppVersion 不得小于 minAppVersion');
   }
-  check(object(manifest.provides) && (manifest.level === 0
-    ? Object.keys(manifest.provides).length === 0
-    : Object.keys(manifest.provides).length > 0), 'provides 必须符合该等级（0 级必须为空，其余至少一项）');
+  check(object(manifest.provides) && Object.keys(manifest.provides).length > 0, 'provides 必须至少声明一项');
   check(Object.keys(manifest.provides).every(name => level.providers.includes(name)), 'provider 超出该权限等级');
   check(manifest.calls.every(name => level.calls.includes(name)), 'host call 超出该权限等级');
   for (const [name, descriptor] of Object.entries(manifest.provides)) {
@@ -225,11 +222,20 @@ function crc32(bytes) {
 }
 
 function packZip(entries) {
-  check(Object.keys(entries).length === 2 && Object.hasOwn(entries, files.manifest)
-    , 'ZIP 必须包含两项文件');
-  const entryNames = Object.keys(entries).filter(name => name !== files.manifest);
-  const manifest = manifestFrom(entries[files.manifest]);
-  check(entryNames.length === 1 && entryNames[0] === manifest.entry, 'ZIP 等级入口无效');
+  check(Object.hasOwn(entries, files.manifest), 'ZIP 缺少 plugin.json');
+  let parsed;
+  try { parsed = JSON.parse(decoder.decode(entries[files.manifest])); } catch { throw new Error('plugin.json 必须是合法 UTF-8 JSON'); }
+  const isTheme = parsed.kind === 'theme';
+  if (isTheme) {
+    check(Object.keys(entries).length >= 2 && Object.keys(entries).length <= 64
+      && Object.hasOwn(entries, 'theme.json') && Object.keys(entries).every(name => name === 'plugin.json' || name === 'theme.json' || name.startsWith('background/') || name.startsWith('ui/')),
+      '主题 ZIP 只能包含清单、theme.json 与声明资源');
+  } else {
+    check(Object.keys(entries).length === 2, '插件 ZIP 必须包含两项文件');
+    const manifest = manifestFrom(entries[files.manifest]);
+    const entryNames = Object.keys(entries).filter(name => name !== files.manifest);
+    check(entryNames.length === 1 && entryNames[0] === manifest.entry, 'ZIP 等级入口无效');
+  }
   let localSize = 0;
   const locals = [], directory = [];
   for (const nameText of Object.keys(entries)) {
@@ -282,8 +288,8 @@ function readZip(zip) {
   check(end >= 0 && zip.readUInt32LE(end) === ZIP_END && zip.readUInt16LE(end + 20) === 0
     && zip.readUInt32LE(end + 4) === 0, malformed);
   const count = zip.readUInt16LE(end + 10);
-  check(count === 2 && zip.readUInt16LE(end + 8) === count,
-    'ZIP 根目录必须且只能包含 plugin.json 和一个等级对应的入口文件');
+  check(count >= 2 && count <= 64 && zip.readUInt16LE(end + 8) === count,
+    'ZIP 文件数量超出允许范围');
   const start = zip.readUInt32LE(end + 16);
   check(start + zip.readUInt32LE(end + 12) === end, malformed);
   const ranges = [];
@@ -308,8 +314,11 @@ function readZip(zip) {
     check(cursor <= end, malformed);
     checkZipExtra(zip, extraStart, extraEnd, malformed);
     const name = zip.toString('latin1', nameAt, nameAt + nameLength);
-    check(owns(ENTRY_LIMITS, name) && ZIP_ENTRY_NAMES.includes(name) && !owns(entries, name), 'ZIP 含非法或重复文件名；入口必须和清单等级一致');
-    check(expanded <= ENTRY_LIMITS[name], `${name} 展开后超出大小限制`);
+    const themeAssetName = (name.startsWith('background/') || name.startsWith('ui/'))
+      && !name.includes('\\') && !name.includes(':') && !name.split('/').some(part => !part || part==='.' || part==='..');
+    check((owns(ENTRY_LIMITS, name) && ZIP_ENTRY_NAMES.includes(name) || name==='theme.json' || themeAssetName) && !owns(entries, name), 'ZIP 含非法或重复文件名；入口必须和清单等级一致');
+    const fileLimit = name==='plugin.json'?32768:name==='theme.json'?65536:5*1024*1024;
+    check(expanded <= (ENTRY_LIMITS[name]??fileLimit), `${name} 展开后超出大小限制`);
     check(!(flag & ~0x80e) && (method === 0 || method === 8) && (method !== 0 || compressed === expanded), malformed);
     check(local + 30 <= start && zip.readUInt32LE(local) === ZIP_LOCAL, malformed);
     const contentAt = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
@@ -333,12 +342,19 @@ function readZip(zip) {
   }
   const manifestEntry = entries[files.manifest];
   check(manifestEntry, 'ZIP 缺少插件清单');
-  const expectedEntry = manifestFrom(manifestEntry).entry;
+  let parsedManifest;
+  try { parsedManifest = JSON.parse(decoder.decode(manifestEntry)); } catch { throw new Error('plugin.json 必须是合法 UTF-8 JSON'); }
+  const isTheme = parsedManifest.kind === 'theme';
+  const expectedEntry = isTheme ? 'theme.json' : manifestFrom(manifestEntry).entry;
   ranges.sort((left, right) => left.start - right.start);
-  check(cursor === end && ranges.length === 2
-    && ranges[0].name === files.manifest && ranges[1].name === expectedEntry
-    && ranges[0].start === 0 && ranges[0].end === ranges[1].start
-    && ranges[1].end === start, malformed);
+  const ordered = ranges.map(item => item.name);
+  const shape = isTheme
+    ? ordered.length >= 2 && ordered.length <= 64 && ordered.includes(files.manifest) && ordered.includes(expectedEntry)
+      && ordered.every(name => name === files.manifest || name === expectedEntry || name.startsWith('background/') || name.startsWith('ui/'))
+    : ordered.length === 2 && ordered[0] === files.manifest && ordered[1] === expectedEntry;
+  check(cursor === end && shape && ranges[0].start === 0
+    && ranges.every((item,index) => index===0 || ranges[index-1].end===item.start)
+    && ranges[ranges.length-1].end === start, malformed);
   return entries;
 }
 
@@ -349,15 +365,6 @@ function inspect(target, { syntax = false, projectOnly = false } = {}) {
   const manifest = manifestFrom(entries[files.manifest]);
   const entry = entries[manifest.entry];
   check(entry, 'ZIP 或项目入口与等级不匹配');
-  if (manifest.level === 0) {
-    // 主题是纯数据：CLI 只做静态 JSON 检查，不编译、不执行；完整 token/对比度由启动器校验。
-    let theme;
-    try { theme = JSON.parse(decoder.decode(entry)); }
-    catch { throw new Error('theme.json 必须是合法 UTF-8 JSON'); }
-    if (!object(theme) || theme.schema !== 1 || typeof theme.id !== 'string' || theme.id !== manifest.id)
-      throw new Error('theme.json 必须包含 schema:1 且 id 与插件清单一致');
-    return { manifest, entries };
-  }
   if (manifest.level !== 4) {
     try { compileRestricted(entry, manifest.level); }
     catch { throw new Error(`${manifest.entry} Wasm 模块或导入不符合该等级`); }

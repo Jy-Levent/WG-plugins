@@ -1,33 +1,32 @@
 {
   "_source": {
     "repo": "https://github.com/Muzi0336/whale_girl",
-    "commit": "75e0b3996e005c6bcd9352a1e8cf6f6fe6486ded",
+    "commit": "25c6f5fc5ae85bd6b8c95e535f844e6afab190c9",
     "path": "src/services/pluginProtocolRegistry.json",
-    "sha256": "719cf32a60071cd180c95e1253ed6fd53e415c9ab15a007f78507a88a2603f30",
-    "copiedAt": "2026-12-09",
+    "sha256": "39d776b4ba283b6b45f3e275b2d17fc97e98979c0f4a5942a6aacc41dcc939df",
+    "copiedAt": "2026-12-13",
     "commitNote": "同步固定宿主提交的注册表、清单校验与受限 Wasm 实现；作者文档按当前市场规则维护。"
   },
   "registry": {
     "format": "whale-plugin/1",
     "runtime": "node-full",
     "levelNames": {
-      "0": "0 级 · 纯数据主题（无执行体、无权限）",
       "1": "1 级 · 受限 Wasm（整数工具）",
       "2": "2 级 · 受限 Wasm（文本工具）",
       "3": "3 级 · 受限 Wasm（回复草稿）",
       "4": "4 级 · Node.js（完整系统权限）"
     },
     "levels": {
-      "0": {
-        "runtime": "theme-data",
-        "entry": "theme.json",
-        "providers": [],
-        "calls": [],
-        "maxEntryBytes": 65536
-      },
       "1": {
         "runtime": "wasm-restricted",
         "entry": "plugin.wasm",
+        "runtimeVariants": [
+          {
+            "runtime": "wasm-restricted",
+            "entry": "plugin.wasm",
+            "maxEntryBytes": 524288
+          }
+        ],
         "providers": [
           "tool.run@1"
         ],
@@ -176,7 +175,8 @@
         "settingsSchema",
         "agentTools",
         "executionTimeoutMs",
-        "compat"
+        "compat",
+        "kind"
       ],
       "idPattern": "^[a-z][a-z0-9-]{0,47}$",
       "entry": "plugin.js",
@@ -3006,6 +3006,18 @@
           ]
         ]
       }
+    },
+    "themes": {
+      "runtime": "theme-runtime",
+      "entry": "theme.json",
+      "minAppVersion": "4.5.0",
+      "maxEntryBytes": 65536,
+      "maxAssetBytes": 2097152,
+      "maxBackgroundBytes": 5242880,
+      "maxAssets": 62,
+      "providers": [],
+      "calls": [],
+      "dataAccess": []
     }
   }
 }

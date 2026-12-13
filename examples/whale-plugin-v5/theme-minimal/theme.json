@@ -2,8 +2,6 @@
   "schema": 1,
   "id": "example-theme",
   "name": "示例薄荷主题",
-  "author": "Your Name",
-  "version": "1.0.0",
   "colors": {
     "accent": "#6FD6C0",
     "background": "#07120F",
@@ -11,5 +9,6 @@
     "text": "#F2FAF7"
   },
   "font": { "family": "Microsoft YaHei UI", "scale": 1.02 },
-  "metrics": { "corner": 10, "spacing": 1.0 }
+  "metrics": { "corner": 10, "spacing": 1.0 },
+  "ui": { "surfaces": [{ "pages": ["*"], "engine": "html", "entry": "ui/page.html", "mode": "replace" }] }
 }

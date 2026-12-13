@@ -40,7 +40,7 @@ ALLOWED_DATA = re.compile(r'(plugins/[a-z][a-z0-9-]{0,47}/|packages/|provenance/
 GENERATED_CATALOG = re.compile(r'(discussion-issues\.json$|index-v5\.json$)', re.ASCII)
 MAINTENANCE = re.compile(r'(security/|\.github/|docs/|scripts/|tests/|examples/|\.gitignore$|\.gitattributes$|README\.md$|AGENTS\.md$|validate\.py$|test_validate\.py$|protocol\.json$|index[^/]*\.json$)', re.ASCII)
 MAX_FILES = 500
-LEVELS = {0: 'static', 1: 'wasm', 2: 'wasm', 3: 'wasm', 4: 'javascript'}
+LEVELS = {1: 'wasm', 2: 'wasm', 3: 'wasm', 4: 'javascript', 'theme': 'static-theme'}
 
 
 class GateError(Exception):
@@ -269,11 +269,18 @@ def verify_package(root, entry, limits=None):
     check(len(data) == entry.get('packageBytes'), 'package_size_mismatch', 'package size differs from catalog')
     check(hashlib.sha256(data).hexdigest() == entry.get('sha256'), 'package_hash_mismatch',
           'package sha256 differs from catalog')
+    is_theme = entry.get('kind') == 'theme'
     wanted = ['plugin.json', entry.get('entry')]
     with ZipFile(BytesIO(data)) as package:
         names = package.namelist()
-        check(sorted(names) == sorted(wanted), 'unexpected_zip_entries',
-              'package must contain exactly plugin.json and the entry file')
+        if is_theme:
+            check(set(wanted) <= set(names) and all(name in wanted or name.startswith(('background/', 'ui/')) for name in names),
+                  'unexpected_zip_entries', 'theme packages may only contain background/ui assets')
+            check(len(names) <= int((limits.get('themes') or {}).get('maxAssets', 62)) + 2,
+                  'too_many_theme_assets', 'theme package contains too many assets')
+        else:
+            check(sorted(names) == sorted(wanted), 'unexpected_zip_entries',
+                  'package must contain exactly plugin.json and the entry file')
         check(len(set(names)) == len(names), 'duplicate_zip_entry', 'duplicate ZIP entries are forbidden')
         for item in package.infolist():
             check(not item.flag_bits & 1, 'encrypted_zip_entry', 'encrypted ZIP entries are forbidden')
@@ -292,16 +299,26 @@ def verify_entries(root, data, policy_data):
     ids = set()
     for entry in data['entries']:
         check(isinstance(entry, dict), 'invalid_entry', 'invalid entry')
-        level = entry.get('level')
-        check(type(level) is int and str(level) in levels, 'invalid_level', 'level is not declared in protocol.json')
-        check(entry.get('runtime') == levels[str(level)].get('runtime'), 'runtime_mismatch',
-              'runtime does not match protocol level')
-        check(entry.get('entry') == levels[str(level)].get('entry'), 'entry_mismatch',
-              'entry file does not match protocol level')
-        check(entry.get('id') not in ids, 'duplicate_id', 'duplicate plugin id')
+        is_theme = entry.get('kind') == 'theme'
+        if is_theme:
+            theme_policy = policy_data.get('themes') or {}
+            check('level' not in entry and entry.get('runtime') == theme_policy.get('runtime'),
+                  'theme_policy_mismatch', 'theme must use standalone theme kind/runtime')
+            check(entry.get('entry') == theme_policy.get('entry'), 'theme_entry_mismatch', 'theme entry does not match protocol')
+            level = 'theme'
+        else:
+            level = entry.get('level')
+            check(type(level) is int and str(level) in levels and level >= 1,
+                  'invalid_level', 'level is not declared in protocol.json; themes use kind=theme')
+            check(entry.get('runtime') == levels[str(level)].get('runtime'), 'runtime_mismatch',
+                  'runtime does not match protocol level')
+            check(entry.get('entry') == levels[str(level)].get('entry'), 'entry_mismatch',
+                  'entry file does not match protocol level')
+        check(entry.get('id') not in ids, 'duplicate_id', 'duplicate id')
         ids.add(entry.get('id'))
         verify_package(root, entry, limits)
-        entries.append({'id': entry['id'], 'version': entry['version'], 'level': level,
+        entries.append({'id': entry['id'], 'version': entry['version'],
+                        **({'kind': 'theme'} if is_theme else {'level': level}),
                         'runtime': entry['runtime'], 'entry': entry['entry'],
                         'package': entry['package'], 'sha256': entry['sha256'],
                         'manifestSha256': entry['manifestSha256'],

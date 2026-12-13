@@ -47,7 +47,7 @@ IMAGE_MAGIC = {
     'image/jpeg': b'\xff\xd8\xff',
     'image/gif': b'GIF87a',
 }
-THEME_TOP = {'schema', 'id', 'name', 'author', 'version', 'colors', 'font', 'metrics', 'dialog'}
+THEME_TOP = {'schema', 'id', 'name', 'author', 'version', 'colors', 'font', 'metrics', 'dialog', 'background', 'ui'}
 THEME_COLORS = ('accent', 'background', 'surface', 'text', 'muted', 'border', 'field')
 THEME_FONTS = ('Microsoft YaHei UI', 'Microsoft YaHei', 'Segoe UI', 'SimSun')
 THEME_FONT_KEYS = {'family', 'scale'}
@@ -332,8 +332,6 @@ def _check_manifest_versions(manifest, registry, where, level):
         minimum = _version_tuple(item.get('minAppVersion'), f'{label}.minAppVersion')
         floor = (1, 0, 0, 0) if generation == 2 else (4, 1, 2, 0)
         check(minimum >= floor, f'{label}: minAppVersion below this app epoch floor')
-        if generation == 1 and level == 0:
-            check(minimum >= (4, 3, 0, 0), f'{label}: theme plugins require minAppVersion >= 4.3.0')
         if item.get('maxAppVersion') is not None:
             check(_version_tuple(item['maxAppVersion'], f'{label}.maxAppVersion') >= minimum,
                   f'{label}: maxAppVersion is below minAppVersion')
@@ -477,9 +475,6 @@ def _check_provides(manifest, registry, where, level):
     provides = manifest.get('provides')
     check(isinstance(provides, dict), f'{where}.provides: must be an object')
     names = list(provides)
-    if level == 0:
-        check(not names, f'{where}: level 0 themes cannot declare providers')
-        return
     check(bool(names), f'{where}.provides: at least one provider is required')
     allowed_here = set(policy.get('providers') or [])
     for name in names:
@@ -650,16 +645,32 @@ def check_v5_manifest(manifest, registry, where):
     policy = registry['manifest']
     levels = registry['levels']
     check(isinstance(manifest, dict), f'{where}: manifest must be a JSON object')
+    is_theme = manifest.get('kind') == 'theme'
     unknown = set(manifest) - set(policy['allowed'])
     check(not unknown, f'{where}: unknown manifest field {first(unknown)}')
-    missing = set(policy['required']) - set(manifest)
+    required = set(policy['required'])
+    if is_theme:
+        required.difference_update({'level', 'provides', 'calls'})
+        required.add('kind')
+        check('level' not in manifest, f'{where}: themes must not declare level')
+    else:
+        check('kind' not in manifest, f'{where}: kind is reserved for themes')
+    missing = required - set(manifest)
     check(not missing, f'{where}: missing manifest field {first(missing)}')
     check(manifest.get('format') == registry['format'], f'{where}: unsupported format')
-    level = manifest.get('level')
-    check(type(level) is int and str(level) in levels, f'{where}: unsupported level')
-    level_policy = levels[str(level)]
-    check(manifest.get('runtime') == level_policy['runtime'], f'{where}: runtime does not match level')
-    check(manifest.get('entry') == level_policy['entry'], f'{where}: entry does not match level')
+    if is_theme:
+        theme_policy = registry.get('themes')
+        check(isinstance(theme_policy, dict), f'{where}: protocol.json is missing theme policy')
+        check(manifest.get('runtime') == theme_policy['runtime']
+              and manifest.get('entry') == theme_policy['entry'], f'{where}: invalid theme runtime/entry')
+        level = None
+    else:
+        level = manifest.get('level')
+        check(type(level) is int and str(level) in levels and level >= 1,
+              f'{where}: unsupported plugin level (themes use kind=theme)')
+        level_policy = levels[str(level)]
+        check(manifest.get('runtime') == level_policy['runtime'], f'{where}: runtime does not match level')
+        check(manifest.get('entry') == level_policy['entry'], f'{where}: entry does not match level')
     plugin_id = manifest.get('id')
     check(isinstance(plugin_id, str)
           and re.fullmatch(policy['idPattern'], plugin_id)
@@ -675,14 +686,22 @@ def check_v5_manifest(manifest, registry, where):
           and len(description) <= policy.get('maxDescriptionLength', 600),
           f'{where}.description: exceeds length limit')
     _check_manifest_versions(manifest, registry, where, level)
-    _check_compat(manifest, registry, where, level)
-    _check_provides(manifest, registry, where, level)
-    _check_calls(manifest, registry, where, level)
-    _check_agent_tools(manifest, registry, where)
-    if 'settingsSchema' in manifest:
-        check(level != 0, f'{where}: level 0 themes cannot declare settingsSchema')
-        _check_settings_schema(manifest['settingsSchema'], registry['settingsSchema'], 0,
-                               f'{where}.settingsSchema')
+    if is_theme:
+        minimum = _version_tuple(manifest['minAppVersion'], f'{where}.minAppVersion')
+        theme_minimum = _version_tuple(registry['themes']['minAppVersion'], f'{where}.themeMinAppVersion')
+        check(minimum >= theme_minimum, f'{where}: themes require minAppVersion >= {registry["themes"]["minAppVersion"]}')
+        check('provides' not in manifest and 'calls' not in manifest,
+              f'{where}: themes cannot declare capabilities')
+        check(not any(key in manifest for key in ('dataAccess', 'settingsSchema', 'agentTools', 'compat', 'executionTimeoutMs')),
+              f'{where}: theme manifest contains plugin-only permissions/settings')
+    else:
+        _check_compat(manifest, registry, where, level)
+        _check_provides(manifest, registry, where, level)
+        _check_calls(manifest, registry, where, level)
+        _check_agent_tools(manifest, registry, where)
+        if 'settingsSchema' in manifest:
+            _check_settings_schema(manifest['settingsSchema'], registry['settingsSchema'], 0,
+                                   f'{where}.settingsSchema')
     timeout = manifest.get('executionTimeoutMs')
     if timeout is not None:
         limits = registry['limits']
@@ -775,14 +794,54 @@ def check_theme(raw, manifest_id, where):
         if 'corner' in theme['dialog']:
             dialog['corner'] = _corner(theme['dialog']['corner'], f'{where}.dialog.corner')
 
+    assets = set()
+    def add_asset(value, label):
+        check(isinstance(value, str) and value and not value.startswith('/')
+              and '\\' not in value and all(part not in ('', '.', '..') for part in value.split('/')),
+              f'{label}: unsafe package-relative resource path')
+        assets.add(value)
+    if 'background' in theme:
+        bg = theme['background']
+        check(isinstance(bg, dict) and set(bg) <= {'image', 'html', 'script', 'type', 'fit', 'blur', 'opacity'},
+              f'{where}.background: invalid fields')
+        check(('image' in bg) != ('html' in bg), f'{where}.background: declare exactly one of image/html')
+        for key in ('image', 'html', 'script'):
+            if key in bg: add_asset(bg[key], f'{where}.background.{key}')
+        if 'image' in bg:
+            check(Path(bg['image']).suffix.lower() in {'.png', '.jpg', '.jpeg', '.webp', '.gif'},
+                  f'{where}.background.image: unsupported image format')
+        if 'html' in bg:
+            check(Path(bg['html']).suffix.lower() in {'.html', '.htm'}, f'{where}.background.html: must be HTML')
+        if 'blur' in bg: check(type(bg['blur']) in (int, float) and 0 <= bg['blur'] <= 40, f'{where}.background.blur: out of range')
+        if 'opacity' in bg: check(type(bg['opacity']) in (int, float) and 0 <= bg['opacity'] <= 1, f'{where}.background.opacity: out of range')
+    if 'ui' in theme:
+        ui = theme['ui']
+        check(isinstance(ui, dict) and set(ui) == {'surfaces'} and isinstance(ui['surfaces'], list)
+              and 1 <= len(ui['surfaces']) <= 10, f'{where}.ui: must contain 1–10 surfaces')
+        seen = set()
+        pages = {'status', 'persona', 'stickers', 'voice', 'moments', 'reminders', 'bridge', 'diagnostics', 'plugins', 'settings'}
+        for i, surface in enumerate(ui['surfaces']):
+            label = f'{where}.ui.surfaces[{i}]'
+            check(isinstance(surface, dict) and set(surface) <= {'page', 'pages', 'engine', 'entry', 'script', 'class', 'mode'}, f'{label}: invalid fields')
+            targets = surface.get('pages', [surface.get('page')])
+            check(isinstance(targets, list) and targets and all(x == '*' or x in pages for x in targets), f'{label}: invalid page target')
+            check(not seen.intersection(targets) and not ('*' in seen or '*' in targets and seen), f'{label}: duplicate page target')
+            seen.update(targets)
+            check(surface.get('engine', 'widget') in {'widget', 'html', 'dart'}, f'{label}: unsupported engine')
+            check(surface.get('mode', 'replace') in {'replace', 'overlay'}, f'{label}: invalid mode')
+            add_asset(surface.get('entry'), f'{label}.entry')
+            if 'script' in surface: add_asset(surface['script'], f'{label}.script')
+            if surface.get('engine') == 'html':
+                check(Path(surface['entry']).suffix.lower() in {'.html', '.htm'}, f'{label}.entry: must be HTML')
     visual = bool(colors) or bool(font) or bool(metrics) or bool(dialog)
-    check(visual, f'{where}: theme must change at least one visual token')
+    check(assets, f'{where}: theme must include a background or page surface resource')
     if len(colors.get('text', '')) == 7 and len(colors.get('background', '')) == 7:
         check(_contrast(colors['text'], colors['background']) >= 4.5,
               f'{where}: text/background contrast is below 4.5')
     if len(colors.get('accent', '')) == 7 and len(colors.get('background', '')) == 7:
         check(_contrast(colors['accent'], colors['background']) >= 3.0,
               f'{where}: accent/background contrast is below 3.0')
+    return assets
 
 
 def _leb128(raw, position, where):
@@ -869,8 +928,9 @@ def _zip_info(info, expected, where):
 
 
 def _read_package(root, manifest, registry, where, report):
-    level = manifest['level']
-    level_policy = registry['levels'][str(level)]
+    is_theme = manifest.get('kind') == 'theme'
+    level = None if is_theme else manifest['level']
+    policy = registry['themes'] if is_theme else registry['levels'][str(level)]
     name = f"{manifest['id']}-{manifest['version']}.zip"
     relative = f'packages/{name}'
     path = root / 'packages' / name
@@ -878,57 +938,59 @@ def _read_package(root, manifest, registry, where, report):
     raw = path.read_bytes()
     check(len(raw) <= registry['limits']['maxPackageBytes'], f'{where}: package exceeds size limit')
     if report is not None:
-        report['packageBytes'] = len(raw)
-        report['sha256'] = sha256(raw)
-    try:
-        package = ZipFile(BytesIO(raw))
-    except BadZipFile as error:
-        raise ValueError(f'{where}: invalid ZIP ({error})') from error
+        report['packageBytes'] = len(raw); report['sha256'] = sha256(raw)
+    try: package = ZipFile(BytesIO(raw))
+    except BadZipFile as error: raise ValueError(f'{where}: invalid ZIP ({error})') from error
     with package:
-        infos = package.infolist()
-        check(len(infos) == 2, f'{where}: ZIP must contain exactly two files')
-        names = [info.filename for info in infos]
-        check(len(set(names)) == 2, f'{where}: duplicate ZIP entries')
-        expected = {'plugin.json', level_policy['entry']}
-        check(set(names) == expected, f'{where}: ZIP must contain plugin.json and {level_policy["entry"]}')
-        for info in infos:
-            _zip_info(info, info.filename, where)
+        infos = package.infolist(); names = [info.filename for info in infos]
+        check(len(names) == len(set(names)), f'{where}: duplicate ZIP entries')
+        check('plugin.json' in names and policy['entry'] in names, f'{where}: missing manifest or entry')
+        check(len(infos) <= (registry.get('themes', {}).get('maxAssets', 0) + 2 if is_theme else 2),
+              f'{where}: too many files in package')
+        for info in infos: _zip_info(info, info.filename, where)
         check(package.testzip() is None, f'{where}: ZIP CRC mismatch')
-        manifest_info = package.getinfo('plugin.json')
-        entry_info = package.getinfo(level_policy['entry'])
-        check(manifest_info.file_size <= registry['limits']['maxManifestBytes'],
-              f'{where}: plugin.json exceeds size limit')
-        check(entry_info.file_size <= level_policy['maxEntryBytes'],
-              f'{where}: {level_policy["entry"]} exceeds the level entry limit')
-        manifest_bytes = package.read('plugin.json')
-        entry_bytes = package.read(level_policy['entry'])
-        check(len(manifest_bytes) <= registry['limits']['maxManifestBytes'],
-              f'{where}: plugin.json exceeds size limit')
-        check(len(entry_bytes) <= level_policy['maxEntryBytes'],
-              f'{where}: {level_policy["entry"]} exceeds the level entry limit')
-    packaged = strict_loads(manifest_bytes, f'{where}/plugin.json')
-    check(packaged == manifest, f'{where}: package manifest differs from the index')
+        manifest_bytes = package.read('plugin.json'); entry_bytes = package.read(policy['entry'])
+        check(len(manifest_bytes) <= registry['limits']['maxManifestBytes'], f'{where}: plugin.json exceeds size limit')
+        check(len(entry_bytes) <= policy['maxEntryBytes'], f'{where}: {policy["entry"]} exceeds size limit')
+        packaged = strict_loads(manifest_bytes, f'{where}/plugin.json')
+        check(packaged == manifest, f'{where}: package manifest differs from the index')
+        assets = check_theme(entry_bytes, manifest['id'], f'{where}/theme.json') if is_theme else set()
+        resource_names = {name for name in names if name.startswith('background/') or name.startswith('ui/')}
+        check(set(names) == {'plugin.json', policy['entry']} | resource_names and assets == resource_names,
+              f'{where}: ZIP may contain only plugin.json, theme.json and background/ui assets')
+        check(len(resource_names) <= registry['themes']['maxAssets'], f'{where}: too many theme assets')
+        bg = (strict_loads(entry_bytes, where).get('background') or {}) if is_theme else {}
+        for asset in resource_names:
+            payload = package.read(asset)
+            limit = registry['themes']['maxBackgroundBytes'] if asset == bg.get('image') else registry['themes']['maxAssetBytes']
+            check(0 < len(payload) <= limit, f'{where}/{asset}: asset size exceeds limit')
+            source_asset = root / 'plugins' / manifest['id'] / Path(*asset.split('/'))
+            check(source_asset.is_file() and not source_asset.is_symlink() and source_asset.read_bytes() == payload,
+                  f'{where}/{asset}: package asset differs from plugin source')
+            suffix = Path(asset).suffix.lower()
+            if suffix in {'.html', '.htm', '.css', '.js', '.mjs'}:
+                try: text = payload.decode('utf-8')
+                except UnicodeDecodeError as error: raise ValueError(f'{where}/{asset}: theme source must be UTF-8') from error
+                check(not re.search(r'\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|importScripts)\s*\(', text),
+                      f'{where}/{asset}: network APIs are forbidden in theme assets')
+                check(not re.search(r'\b(?:eval|Function)\s*\(', text),
+                      f'{where}/{asset}: dynamic code evaluation is forbidden')
     source_path = root / 'plugins' / manifest['id'] / 'plugin.json'
     check(source_path.is_file(), f'{where}: missing plugins/{manifest["id"]}/plugin.json')
-    source_bytes = source_path.read_bytes()
-    check(source_bytes == manifest_bytes,
+    check(source_path.read_bytes() == manifest_bytes,
           f'{where}: package plugin.json must be byte-identical to the source manifest')
-    payload = level_policy['entry']
-    if level == 0:
-        check_theme(entry_bytes, manifest['id'], f'{where}/{payload}')
+    source_entry = root / 'plugins' / manifest['id'] / policy['entry']
+    check(source_entry.is_file() and source_entry.read_bytes() == entry_bytes,
+          f'{where}: package entry must be byte-identical to the source')
+    if is_theme:
+        payload = entry_bytes
     elif level == 4:
-        try:
-            text = entry_bytes.decode('utf-8')
-        except UnicodeDecodeError as error:
-            raise ValueError(f'{where}: plugin.js must be UTF-8') from error
-        check(not text.startswith('\ufeff'), f'{where}: plugin.js must not start with a BOM')
-        check(bool(text.strip()), f'{where}: plugin.js cannot be empty')
+        try: text = entry_bytes.decode('utf-8')
+        except UnicodeDecodeError as error: raise ValueError(f'{where}: plugin.js must be UTF-8') from error
+        check(not text.startswith('\ufeff') and bool(text.strip()), f'{where}: plugin.js must be non-empty UTF-8 without BOM')
     else:
-        # compat 的取值、等级与运行时已由 check_v5_manifest 按 protocol.json 统一校验；
-        # 这里只用它决定 Wasm 导入白名单（api3 信封沿用旧的 whale 模块名）。
-        check_wasm(entry_bytes, level, f'{where}/{payload}', manifest.get('compat') == 'api3')
-    if report is not None:
-        report['manifestSha256'] = sha256(manifest_bytes)
+        check_wasm(entry_bytes, level, f'{where}/{policy["entry"]}', manifest.get('compat') == 'api3')
+    if report is not None: report['manifestSha256'] = sha256(manifest_bytes)
     return raw, manifest_bytes, entry_bytes
 
 
@@ -1082,7 +1144,8 @@ def check_v5_entry(root, entry, registry, seen, legacy_ids, report):
           f'{where}.{plugin_id}.package: sha256 must be lowercase hex')
     check(re.fullmatch(r'[a-f0-9]{64}', str(package['sha256'])),
           f'{where}.{plugin_id}.package: sha256 must be a lowercase SHA-256')
-    report.update({'catalog': V5_INDEX, 'id': plugin_id, 'version': version, 'level': manifest['level'],
+    report.update({'catalog': V5_INDEX, 'id': plugin_id, 'version': version,
+                   **({'kind': 'theme'} if manifest.get('kind') == 'theme' else {'level': manifest['level']}),
                    'runtime': manifest['runtime'], 'entry': manifest['entry'],
                    'package': expected_path,
                    'provides': sorted((manifest.get('provides') or {}).keys()),

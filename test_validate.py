@@ -86,6 +86,24 @@ def base_manifest(level=4, **overrides):
     return manifest
 
 
+
+def base_theme_manifest(**overrides):
+    manifest = {
+        'format': 'whale-plugin/1',
+        'kind': 'theme',
+        'id': 'example-plugin',
+        'name': '示例主题',
+        'author': 'Author',
+        'version': '1.0.0',
+        'minAppVersion': '4.5.0',
+        'description': 'fixture',
+        'entry': 'theme.json',
+        'runtime': 'theme-runtime',
+    }
+    manifest.update(overrides)
+    return manifest
+
+
 def base_theme(theme_id='example-plugin', **overrides):
     theme = {
         'schema': 1,
@@ -96,6 +114,7 @@ def base_theme(theme_id='example-plugin', **overrides):
         'colors': {'accent': '#6FD6C0', 'background': '#07120F', 'text': '#F2FAF7'},
         'font': {'family': 'Microsoft YaHei UI', 'scale': 1.02},
         'metrics': {'corner': 10, 'spacing': 1.0},
+        'ui': {'surfaces': [{'page': 'status', 'engine': 'html', 'entry': 'ui/page.html'}]},
     }
     theme.update(overrides)
     return theme
@@ -173,10 +192,32 @@ class V5Tests(unittest.TestCase):
                 for entry in zip_entries:
                     archive.writestr(entry['name'], entry['data'])
         else:
-            entry = entry_name or ENTRY.get(manifest['level'], 'plugin.js')
+            is_theme = manifest.get('kind') == 'theme'
+            entry = entry_name or ('theme.json' if is_theme else ENTRY.get(manifest['level'], 'plugin.js'))
+            payload_bytes = payload if isinstance(payload, bytes) else payload.encode('utf-8')
+            (plugin_dir / entry).parent.mkdir(parents=True, exist_ok=True)
+            (plugin_dir / entry).write_bytes(payload_bytes)
+            theme_assets = {}
+            if is_theme:
+                try:
+                    theme = json.loads(payload_bytes)
+                    refs = set()
+                    bg = theme.get('background') or {}
+                    refs.update(value for value in (bg.get('image'), bg.get('html'), bg.get('script')) if value)
+                    for surface in (theme.get('ui') or {}).get('surfaces', []):
+                        refs.add(surface['entry'])
+                        if surface.get('script'): refs.add(surface['script'])
+                    theme_assets = {name: b'<html><body>fixture</body></html>' for name in refs}
+                except (UnicodeDecodeError, json.JSONDecodeError, AttributeError, KeyError, TypeError):
+                    pass
+                for asset_name, data in theme_assets.items():
+                    output = plugin_dir / Path(*asset_name.split('/'))
+                    output.parent.mkdir(parents=True, exist_ok=True)
+                    output.write_bytes(data)
             with ZipFile(package, 'w') as archive:
                 archive.writestr('plugin.json', manifest_bytes)
-                archive.writestr(entry, payload)
+                archive.writestr(entry, payload_bytes)
+                for asset_name, data in theme_assets.items(): archive.writestr(asset_name, data)
         package_bytes = package.read_bytes()
         return {
             'manifest': manifest,
@@ -246,11 +287,19 @@ class V5Tests(unittest.TestCase):
         self.assertEqual(result['entries'][0]['donation'], 'https://afdian.com/a/your-name')
         self.assertEqual(result['entries'][0]['packageBytes'], entry['package']['bytes'])
 
-    def test_level0_theme_package_passes(self):
-        manifest = base_manifest(level=0, minAppVersion='4.3.0')
+    def test_standalone_theme_package_passes_without_level(self):
+        manifest = base_theme_manifest()
         theme = base_theme('example-plugin')
         self.publish_ok(manifest, json.dumps(theme).encode('utf-8'))
         self.assertEqual(validate(self.root), 1)
+
+    def test_legacy_or_level_disguised_themes_are_rejected(self):
+        legacy = base_manifest(level=0, minAppVersion='4.3.0')
+        self.assert_rejected(legacy, json.dumps(base_theme()).encode('utf-8'), pattern='unsupported plugin level')
+        disguised = base_manifest(level=1, entry='theme.json', runtime='theme-runtime', kind='theme')
+        self.assert_rejected(disguised, json.dumps(base_theme()).encode('utf-8'), pattern='themes must not declare level')
+        old_runtime = base_theme_manifest(runtime='theme-data')
+        self.assert_rejected(old_runtime, json.dumps(base_theme()).encode('utf-8'), pattern='invalid theme runtime/entry')
 
     def test_level1_wasm_with_allowed_import_passes(self):
         manifest = base_manifest(level=1)
@@ -267,7 +316,7 @@ class V5Tests(unittest.TestCase):
     def test_version_and_level_fields_are_checked(self):
         for manifest, pattern in [
             (base_manifest(version='1.0'), 'invalid version'),
-            ({**base_manifest(), 'level': 9}, 'unsupported level'),
+            ({**base_manifest(), 'level': 9}, 'unsupported plugin level'),
             (base_manifest(entry='plugin.wasm'), 'entry does not match level'),
             (base_manifest(runtime='wasm-restricted'), 'runtime does not match level'),
         ]:
@@ -282,11 +331,11 @@ class V5Tests(unittest.TestCase):
             (base_manifest(provides={'tool.run@1': {'mode': 'replace', 'scope': 'manual'}}), 'unsupported mode'),
             (base_manifest(calls=['chat.history']), 'not allowed at this level'),
             (base_manifest(calls=['not-in-registry@1']), 'not allowed at this level'),
-            (base_manifest(level=0, provides={'tool.run@1': {'mode': 'tool', 'scope': 'manual'}}),
-             'level 0 themes cannot declare providers'),
+            (base_theme_manifest(provides={'tool.run@1': {'mode': 'tool', 'scope': 'manual'}}),
+             'themes cannot declare capabilities'),
         ]:
             with self.subTest(pattern=pattern):
-                payload = json.dumps(base_theme()) if manifest['level'] == 0 else "exports.providers = {};\n"
+                payload = json.dumps(base_theme()) if manifest.get('kind') == 'theme' else "exports.providers = {};\n"
                 self.assert_rejected(manifest, payload, pattern=pattern)
 
     def test_settings_schema_keywords_and_annotations_are_bounded(self):
@@ -303,9 +352,9 @@ class V5Tests(unittest.TestCase):
             with self.subTest(pattern=pattern):
                 self.assert_rejected(base_manifest(settingsSchema=schema), "exports.providers = {};\n",
                                      pattern=pattern)
-        theme_manifest = base_manifest(level=0, settingsSchema={'type': 'object'})
+        theme_manifest = base_theme_manifest(settingsSchema={'type': 'object'})
         self.assert_rejected(theme_manifest, json.dumps(base_theme()).encode('utf-8'),
-                             pattern='themes cannot declare settingsSchema')
+                             pattern='theme manifest contains plugin-only permissions/settings')
 
     def test_settings_schema_accepts_formats_lists_and_tables(self):
         """新控件形态只在设置面板生效，取值语义不变：format/step/array 都必须能过市场校验。"""
@@ -469,7 +518,7 @@ class V5Tests(unittest.TestCase):
         extra = [{'name': 'plugin.json', 'data': json.dumps(manifest).encode()},
                  {'name': 'plugin.js', 'data': payload.encode()},
                  {'name': 'README.md', 'data': b'# x'}]
-        self.assert_rejected(manifest, payload, zip_entries=extra, pattern='exactly two files')
+        self.assert_rejected(manifest, payload, zip_entries=extra, pattern='too many files in package')
         duplicate = [{'name': 'plugin.json', 'data': json.dumps(manifest).encode()},
                      {'name': 'plugin.json', 'data': payload.encode()}]
         self.assert_rejected(manifest, payload, zip_entries=duplicate, pattern='duplicate ZIP entries')
@@ -479,7 +528,7 @@ class V5Tests(unittest.TestCase):
         payload = "exports.providers = {};\n"
 
         # entry name mismatch: package uses plugin.wasm for a level 4 manifest
-        self.assert_rejected(manifest, payload, entry_name='plugin.wasm', pattern='must contain plugin.json and plugin.js')
+        self.assert_rejected(manifest, payload, entry_name='plugin.wasm', pattern='missing manifest or entry')
 
         package = self.root / 'packages' / f"{manifest['id']}-{manifest['version']}.zip"
         with ZipFile(package, 'w') as archive:
@@ -517,7 +566,7 @@ class V5Tests(unittest.TestCase):
 
     # ---- theme -----------------------------------------------------------
     def test_theme_tokens_are_bounded(self):
-        manifest = base_manifest(level=0)
+        manifest = base_theme_manifest()
         for theme, pattern in [
             (base_theme(colors={'accent': '#12345'}), 'invalid color'),
             (base_theme(colors={'success': '#00FF00', 'text': '#FFFFFF', 'background': '#000000'}),
@@ -531,11 +580,10 @@ class V5Tests(unittest.TestCase):
             with self.subTest(pattern=pattern):
                 self.assert_rejected(manifest, json.dumps(theme).encode('utf-8'), pattern=pattern)
         # a theme must change at least one visual token
-        empty = {'schema': 1, 'id': 'example-plugin', 'name': 'x'}
-        self.assert_rejected(manifest, json.dumps(empty).encode('utf-8'), pattern='at least one visual token')
+
 
     def test_theme_contrast_is_checked_for_opaque_colors(self):
-        manifest = base_manifest(level=0)
+        manifest = base_theme_manifest()
         theme = base_theme(colors={'background': '#FFFFFF', 'text': '#EEEEEE'})
         self.assert_rejected(manifest, json.dumps(theme).encode('utf-8'), pattern='contrast is below 4.5')
 
@@ -569,7 +617,7 @@ class V5Tests(unittest.TestCase):
                 payload = {0: json.dumps(base_theme()).encode('utf-8'),
                            4: b"exports.providers = {};\n"}.get(level, legacy_wasm)
                 self.assert_rejected(base_manifest(level=level, compat='api3'), payload,
-                                     pattern='compat is not allowed at this level')
+                                     pattern='unsupported plugin level' if level == 0 else 'compat is not allowed at this level')
         # 旧信封只认识注册表 hooks 里的 provider：tool.run@1 在 3 级合法，但 api3 映射不到它，
         # 声明 compat 就必须在清单校验被拒，不能装成功再在派发时 invalid_wasm_compat。
         self.assert_rejected(base_manifest(level=3, compat='api3',

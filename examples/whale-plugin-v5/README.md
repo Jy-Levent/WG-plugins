@@ -3,7 +3,7 @@
 这里放两份最小的 whale-plugin/1 源码，用来演示新协议在市场里的目录与打包方式。
 它们不是已上架条目，只是可以直接复制的模板。
 
-- `theme-minimal/`：0 级纯数据主题，没有执行体、不申请系统权限。
+- `theme-minimal/`：独立 `kind: "theme"`，不属于数字插件等级，支持所有页面主题界面。
 - `tool-node/`：4 级 Node 手动工具，只声明 `tool.run@1` 和只读的 `status.read@1`。
 
 ## 本地自检
@@ -13,7 +13,7 @@
 node scripts/submit.js plugins/<id>
 ```
 
-`package.js` 只把 `plugin.json` 和该等级入口（0 级 `theme.json`、4 级 `plugin.js`）打进 ZIP；
+主题包包含 `plugin.json`、`theme.json` 和引用的本地 UI/壁纸资源；普通插件包只含 `plugin.json` 与对应等级入口（如 4 级 `plugin.js`）；
 `README.md`、`market.json`、图片只随源码提交，供市场卡片展示，不进入安装包。
 
 `protocol.json` 是宿主注册表的副本（含来源 commit 与 sha256），等级、能力、输入输出

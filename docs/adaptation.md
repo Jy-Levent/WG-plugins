@@ -4,13 +4,13 @@
 
 ## 按行为选级
 
-逐条列出用户可见功能、数据、外部依赖和副作用，再用 `protocol.json` 对照是否存在提供者与宿主能力。主题用 0 级；纯工具选 1/2 级；受限的聊天增强选 3 级；需要 Node、网络、进程、模型或发送选 4 级。详细选型见 [创作指南](authoring.md)。
+逐条列出用户可见功能、数据、外部依赖和副作用，再用 `protocol.json` 对照是否存在提供者与宿主能力。主题使用独立 kind，不属于数字等级；纯工具选 1/2 级；受限的聊天增强选 3 级；需要 Node、网络、进程、模型或发送选 4 级。详细选型见 [创作指南](authoring.md)。
 
 只有缺少的接口确实已进入目标客户端注册表，才能声明该能力可用。功能无法实现时记录缺口、降级行为和最低版本；没有当前包的插件不算适配完成。每个插件的状态见 [适配验收表](plugin-parity.md)。
 
 ## 清单与处理器
 
-- 按当前 required / allowed 白名单写清单，小写字段，完整声明 `format`、`level`、`entry`、`runtime`、`provides`、`calls` 等。
+- 按当前 required / allowed 白名单写清单，小写字段，插件完整声明 `format`、`level`、`entry`、`runtime`、`provides`、`calls` 等；主题声明 `kind: "theme"` 且不含 `level`。
 - provides 的每个键都必须有真实处理器，mode/scope 及输入输出按注册表 schema，不靠改扩展点后缀完成迁移。
 - 受限 Wasm 不能伪造 Node 权限；1–3 级 `calls` 为空，3 级需要的数据单独申请。已有兼容信封的实现应按注册表的 `manifest.compat` 约束验收，新创作优先使用原生契约。
 - 4 级用 `exports.providers` 和 `host.call(名称, 输入对象)`；直接调用未声明能力不能当作降级策略。

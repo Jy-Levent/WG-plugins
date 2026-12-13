@@ -1,8 +1,8 @@
 ---
 name: whale-plugin-author
-description: 制作、测试、打包鲸鲸 whale-plugin/1 的 0–4 级插件与主题，低等级优先；提供独立作者工具、市场投稿流程及公开能力不足时的定向源码调查。用于插件创作，不用于未经授权修改宿主。
+description: 制作、测试、打包鲸鲸 whale-plugin/1 的 1–4 级插件和独立主题，低等级优先；提供独立作者工具、市场投稿流程及公开能力不足时的定向源码调查。用于插件创作，不用于未经授权修改宿主。
 metadata:
-  version: 1.1.2
+  version: 1.2.0
 ---
 
 # 鲸鲸插件作者
@@ -11,11 +11,11 @@ metadata:
 
 ## 先定范围和等级
 
-检查 **0–3 → 4 → 源码调查**。选最低充分等级，不牺牲必要功能；Node 好写、缺编译器、模板方便或未来可能联网都不是升级理由。可选功能单独导致升级时说明取舍。
+检查 **独立主题 → 1–3 → 4 → 源码调查**。选最低充分等级，不牺牲必要功能；Node 好写、缺编译器、模板方便或未来可能联网都不是升级理由。可选功能单独导致升级时说明取舍。
 
 制作前输出简短约定：目标；建议等级及理由；必要能力；为什么更低等级不够；完整系统权限/源码调查是否需要；触发与输入输出；设置；宿主调用与数据申请；依赖；交付内容；不包含；验证方式。
 
-- 0：纯主题；1：手动整数工具；2：手动 UTF-8 文本工具或只读 Agent 工具。
+- 主题：独立 `kind: "theme"`，无 `level`；1：手动整数工具；2：手动 UTF-8 文本工具或只读 Agent 工具。
 - 3：协议允许的聊天观察、gate、提示词/草稿/发送前增强，或文本工具。无网络、文件、进程或 host.call。
 - 4：确需公开的 Node 专属扩展点、宿主调用、网络/文件/进程，或需要联网的 Agent 查询工具。必须指出低等级的具体能力缺口；Node 不是沙箱。
 
@@ -31,10 +31,10 @@ metadata:
 
 ## 执行
 
-1. 定范围和等级，选择 `assets/templates/0` 至 `4`。2 级只读 Agent 工具用 `agent-tool`；需要联网的 4 级 Agent 工具用 `agent-tool-node`；额外 Node 示例为 host-tool、scheduled-task，不能作为低等级需求的默认模板。
+1. 定范围和等级，主题选 `assets/templates/theme`；插件选择 `assets/templates/1` 至 `4`。2 级只读 Agent 工具用 `agent-tool`；需要联网的 4 级 Agent 工具用 `agent-tool-node`；额外 Node 示例为 host-tool、scheduled-task，不能作为低等级需求的默认模板。
 2. 用 `scripts/author.js init <新目录> <等级|agent-tool|agent-tool-node>` 初始化独立作者目录，修改清单、入口、源码、设置、README 与 `market.json`。
 3. 用项目 build/test 验证真实行为，另跑 author 的 test、market-check、pack、trial。后四者均为静态，不安装、不授权、不执行插件；Wasm 编译检查不实例化。
-4. 插件安装 ZIP 只有清单和等级入口；源码、测试、README、`market.json` 与展示图片留在作者项目。需要展示图片时把文件放进插件目录并列入 `market.json.images`，README 引用本地图片时也必须先列入；作者提供合法爱发电主页时才写 `donation.afdian`，只接受 `https://afdian.com/a/<名称>`，不要填占位链接。`plugin.json.description` 的市场卡片只展示前 30 个 Unicode 文本元素，超过时显示前 29 字加省略号，核心用途必须放在前 30 字。
+4. 插件 ZIP 只有清单和插件等级入口；主题 ZIP 含清单、`theme.json` 与其声明的 UI/壁纸资源；源码、测试、README、`market.json` 与展示图片留在作者项目。需要展示图片时把文件放进插件目录并列入 `market.json.images`，README 引用本地图片时也必须先列入；作者提供合法爱发电主页时才写 `donation.afdian`，只接受 `https://afdian.com/a/<名称>`，不要填占位链接。`plugin.json.description` 的市场卡片只展示前 30 个 Unicode 文本元素，超过时显示前 29 字加省略号，核心用途必须放在前 30 字。
 5. 需要聊天模型按需查插件自带数据时用 `agent-tool` / 2 级 `agent.tool@1`；需要联网查询时用 `agent-tool-node` / 4 级 `agent.tool@1`。不要把手动 `tool.run@1` 误当成 Agent 接口。
 6. 交付等级、声明用途、数据/系统权限、构建命令、ZIP SHA-256、测试证据和未验证项。queued/submitted/confirmed:false 不是微信送达。需要路由组合时优先核对 route/pass，不把多个 replace 当成可串联。
 

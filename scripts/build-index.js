@@ -59,7 +59,7 @@ function compareVersions(left, right) {
 }
 
 function manifestFromPackage(file) {
-  const entries = readZip(fs.readFileSync(file), { maxEntries: 2, maxBytes: MAX_PACKAGE_BYTES });
+  const entries = readZip(fs.readFileSync(file), { maxEntries: 64, maxBytes: MAX_PACKAGE_BYTES });
   const manifests = entries.filter((entry) => entry.name === 'plugin.json');
   if (manifests.length !== 1) throw new Error(`${path.basename(file)} 必须包含唯一的 plugin.json`);
   return JSON.parse(stripBom(manifests[0].data.toString('utf8')));

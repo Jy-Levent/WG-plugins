@@ -598,7 +598,7 @@ class V5DerivationTests(unittest.TestCase):
         package = root / 'packages' / 'sample-1.0.0.zip'
         with ZipFile(package, 'w') as archive:
             archive.writestr('plugin.json', manifest)
-            archive.writestr('plugin.js', b'module.exports = {};\n')
+            archive.writestr('plugin.js', (plugin / 'plugin.js').read_bytes())
         (root / 'protocol.json').write_bytes((gate.TRUSTED / 'protocol.json').read_bytes())
 
     def test_candidate_index_is_ignored_and_entries_derived_from_sources(self):
