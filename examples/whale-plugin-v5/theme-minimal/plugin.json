@@ -1,7 +1,7 @@
 {
   "format": "whale-plugin/1",
   "kind": "theme",
-  "id": "example-theme",
+  "id": "theme-minimal",
   "name": "示例薄荷主题",
   "author": "Your Name",
   "version": "1.0.0",

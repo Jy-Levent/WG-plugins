@@ -1,21 +1,19 @@
 {
-  "date": "2026-12-09",
+  "date": "2026-12-13",
   "platform": "Windows",
   "node": "v24.18.1",
-  "status": "host protocol refresh and local maintenance checks passed; fixed-image isolation pending for the refreshed host commit",
-  "hostCommit": "75e0b3996e005c6bcd9352a1e8cf6f6fe6486ded",
-  "marketBaseCommit": "becbfdf9e5a150a9d47e98d65cc2d0255e02a1619506a2f02fb5094b9d8f5e0c",
+  "status": "theme protocol synchronized to host 4.5.0; market, author-skill, validator, and static-theme security regressions passed; Windows build blocked by missing NuGet; host release-check blocked by existing ignored local data/runtime/log directories",
+  "hostCommit": "be7d0646c4e21e9e861594ad880be6294fa6db65",
+  "marketBaseCommit": "7be862f85f97f276ec8f9be451fd836e43707558283a89eb284dc5933c7c2be1",
   "checks": {
     "standaloneAuthorRegression": {
       "passed": true,
       "checks": 156,
       "includes": [
         "independent copy with Chinese/spaced path",
-        "levels 0-4 and both Agent templates",
-        "standalone Markdown references",
-        "source-built Wasm and fake host calls",
-        "static no-execution sentinel",
-        "negative manifest/ZIP/contrast cases"
+        "standalone author CLI validation for the theme example",
+        "theme protocol without level",
+        "static theme without execution"
       ]
     },
     "currentContractRegression": {
@@ -46,10 +44,10 @@
       "transport": "synthetic official GitHub responses, not a real remote installation"
     },
     "skillStructure": "passed",
-    "sourceIntegrity": "passed",
+    "sourceIntegrity": "passed after syncing host commit be7d0646c4e21e9e861594ad880be6294fa6db65",
     "marketValidatorRegression": {
       "passed": true,
-      "tests": 42
+      "tests": 44
     },
     "marketCatalogValidation": {
       "passed": true,
@@ -65,7 +63,13 @@
     },
     "securityAuditRegression": {
       "passed": true,
-      "tests": 23
+      "tests": 55,
+      "includes": [
+        "standalone HTML theme marked static-theme",
+        "theme HTML/JS never executed",
+        "level 0-4 theme spoofing rejected",
+        "plugin disguise after removing kind rejected"
+      ]
     },
     "wasmParityRegression": {
       "passed": true,
@@ -73,8 +77,8 @@
     },
     "hostLayerCheck": "passed",
     "hostReleaseCheck": {
-      "passed": true,
-      "checks": 22
+      "passed": false,
+      "reason": "existing ignored data/, runtime/, and wechatauto_logs/ directories cause release-check exclusions to fail; left untouched"
     },
     "skillPrivacyScan": "passed",
     "wholeMarketPrivacyScan": {
@@ -104,7 +108,10 @@
     "independent AI evaluation not run; no delegation authorization",
     "fixed-image Docker isolation not rerun for host 75e0b3996e005c6bcd9352a1e8cf6f6fe6486ded; Docker daemon unavailable",
     "real client install/enable/send not run",
-    "post-merge main installation of this documentation follow-up not run"
+    "post-merge main installation of this documentation follow-up not run",
+    "Windows Flutter 4.5.0 build not produced: required NuGet executable unavailable in the environment",
+    "fixed-image Docker isolation not rerun; no claim of executable plugin runtime isolation",
+    "real client theme install/render not run"
   ],
   "safety": {
     "pluginsInstalled": false,

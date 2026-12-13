@@ -927,14 +927,37 @@ def _zip_info(info, expected, where):
           f'{where}: symlinks are forbidden')
 
 
+def _safe_source_file(root, relative):
+    """Resolve a repository-relative file without following any symlink component."""
+    parts = Path(relative).parts
+    cursor = Path(root)
+    for index, part in enumerate(parts):
+        cursor = cursor / part
+        try:
+            mode = cursor.lstat().st_mode
+        except OSError:
+            return None
+        if stat.S_ISLNK(mode):
+            return None
+        if index < len(parts) - 1 and not stat.S_ISDIR(mode):
+            return None
+        if index == len(parts) - 1 and not stat.S_ISREG(mode):
+            return None
+    return cursor
+
+
 def _read_package(root, manifest, registry, where, report):
     is_theme = manifest.get('kind') == 'theme'
     level = None if is_theme else manifest['level']
     policy = registry['themes'] if is_theme else registry['levels'][str(level)]
     name = f"{manifest['id']}-{manifest['version']}.zip"
     relative = f'packages/{name}'
-    path = root / 'packages' / name
-    check(path.is_file(), f'{where}: missing {relative}')
+    package_relative = Path('packages') / name
+    path = _safe_source_file(root, package_relative)
+    if path is None:
+        if not (root / package_relative).exists():
+            raise ValueError(f'{where}: missing {relative}')
+        raise ValueError(f'{where}: missing or linked {relative}')
     raw = path.read_bytes()
     check(len(raw) <= registry['limits']['maxPackageBytes'], f'{where}: package exceeds size limit')
     if report is not None:
@@ -964,8 +987,8 @@ def _read_package(root, manifest, registry, where, report):
             payload = package.read(asset)
             limit = registry['themes']['maxBackgroundBytes'] if asset == bg.get('image') else registry['themes']['maxAssetBytes']
             check(0 < len(payload) <= limit, f'{where}/{asset}: asset size exceeds limit')
-            source_asset = root / 'plugins' / manifest['id'] / Path(*asset.split('/'))
-            check(source_asset.is_file() and not source_asset.is_symlink() and source_asset.read_bytes() == payload,
+            source_asset = _safe_source_file(root, Path('plugins') / manifest['id'] / Path(*asset.split('/')))
+            check(source_asset is not None and source_asset.read_bytes() == payload,
                   f'{where}/{asset}: package asset differs from plugin source')
             suffix = Path(asset).suffix.lower()
             if suffix in {'.html', '.htm', '.css', '.js', '.mjs'}:
@@ -975,12 +998,12 @@ def _read_package(root, manifest, registry, where, report):
                       f'{where}/{asset}: network APIs are forbidden in theme assets')
                 check(not re.search(r'\b(?:eval|Function)\s*\(', text),
                       f'{where}/{asset}: dynamic code evaluation is forbidden')
-    source_path = root / 'plugins' / manifest['id'] / 'plugin.json'
-    check(source_path.is_file(), f'{where}: missing plugins/{manifest["id"]}/plugin.json')
+    source_path = _safe_source_file(root, Path('plugins') / manifest['id'] / 'plugin.json')
+    check(source_path is not None, f'{where}: missing or linked plugins/{manifest["id"]}/plugin.json')
     check(source_path.read_bytes() == manifest_bytes,
           f'{where}: package plugin.json must be byte-identical to the source manifest')
-    source_entry = root / 'plugins' / manifest['id'] / policy['entry']
-    check(source_entry.is_file() and source_entry.read_bytes() == entry_bytes,
+    source_entry = _safe_source_file(root, Path('plugins') / manifest['id'] / policy['entry'])
+    check(source_entry is not None and source_entry.read_bytes() == entry_bytes,
           f'{where}: package entry must be byte-identical to the source')
     if is_theme:
         payload = entry_bytes
@@ -1202,11 +1225,22 @@ def _v5_source_entries(root, registry):
     plugins = root / 'plugins'
     if not plugins.exists():
         return expected
+    try:
+        mode = plugins.lstat().st_mode
+    except OSError:
+        return expected
+    check(stat.S_ISDIR(mode) and not stat.S_ISLNK(mode), 'plugins/ must be a real directory')
     for directory in sorted(plugins.iterdir()):
-        if not directory.is_dir():
+        try:
+            mode = directory.lstat().st_mode
+        except OSError:
             continue
-        manifest_file = directory / 'plugin.json'
-        if not manifest_file.is_file():
+        if stat.S_ISLNK(mode):
+            raise ValueError(f'plugins/{directory.name}: plugin directory cannot be a link')
+        if not stat.S_ISDIR(mode):
+            continue
+        manifest_file = _safe_source_file(root, Path('plugins') / directory.name / 'plugin.json')
+        if manifest_file is None:
             continue
         try:
             manifest = strict_loads(manifest_file.read_bytes(), f'plugins/{directory.name}/plugin.json')
@@ -1220,7 +1254,8 @@ def _v5_source_entries(root, registry):
         version = manifest.get('version')
         if not isinstance(plugin_id, str) or not isinstance(version, str):
             continue
-        if (root / 'packages' / f'{plugin_id}-{version}.zip').is_file():
+        package_file = _safe_source_file(root, Path('packages') / f'{plugin_id}-{version}.zip')
+        if package_file is not None:
             expected[plugin_id] = version
     return expected
 

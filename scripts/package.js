@@ -70,9 +70,21 @@ function packV5(directory, manifest) {
   }
   const manifestFile = path.join(directory, 'plugin.json');
   const entryFile = path.join(directory, policy.entry);
+  const directoryStat = fs.lstatSync(directory);
+  if (directoryStat.isSymbolicLink() || !directoryStat.isDirectory()) {
+    console.error('插件项目目录不能是链接，且必须为目录');
+    return 1;
+  }
   if (!fs.existsSync(entryFile)) {
     console.error(`缺少 ${policy.entry}：先完成插件构建`);
     return 1;
+  }
+  for (const input of [manifestFile, entryFile]) {
+    const inputStat = fs.lstatSync(input);
+    if (inputStat.isSymbolicLink() || !inputStat.isFile()) {
+      console.error(`包入口不能是链接或非普通文件：${path.basename(input)}`);
+      return 1;
+    }
   }
   const manifestBytes = fs.readFileSync(manifestFile);
   const entryBytes = fs.readFileSync(entryFile);
@@ -111,7 +123,12 @@ function packV5(directory, manifest) {
     try {
       for (const root of ['background', 'ui']) {
         const absolute = path.join(directory, root);
-        if (fs.existsSync(absolute)) visit(root);
+        if (!fs.existsSync(absolute)) continue;
+        const rootStat = fs.lstatSync(absolute);
+        if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) {
+          throw new Error(`主题资源目录不能是链接或非目录：${root}`);
+        }
+        visit(root);
       }
       const packed = new Set(files.slice(2).map(file => file.name));
       if (packed.size !== declared.size || [...packed].some(name => !declared.has(name))) {

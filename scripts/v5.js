@@ -201,6 +201,8 @@ function compareVersions(left, right) {
 function entryFor(root, directory) {
   const manifestFile = path.join(directory, 'plugin.json');
   if (!fs.existsSync(manifestFile)) return null;
+  const manifestStat = fs.lstatSync(manifestFile);
+  if (manifestStat.isSymbolicLink() || !manifestStat.isFile()) throw new Error(`plugins/${directory.name}/plugin.json must be a regular file`);
   const sourceBytes = readBytes(manifestFile);
   const manifest = readJsonStrict(manifestFile, `plugins/${directory.name}/plugin.json`);
   if (!asObject(manifest) || manifest.format !== 'whale-plugin/1') return null;
@@ -232,6 +234,9 @@ function entryFor(root, directory) {
   }
   if (!isTheme && byName.size !== 2) throw new Error(`packages/${zipName}: 插件 ZIP 只能包含清单和入口`);
   if (isTheme) {
+    const themeFile = path.join(directory, 'theme.json');
+    const themeStat = fs.lstatSync(themeFile);
+    if (themeStat.isSymbolicLink() || !themeStat.isFile()) throw new Error(`plugins/${pluginId}/theme.json must be a regular file`);
     const theme = JSON.parse(byName.get('theme.json').toString('utf8'));
     const assets = themeAssets(theme);
     const packagedAssets = [...byName.keys()].filter(name => name.startsWith('background/') || name.startsWith('ui/'));
@@ -240,8 +245,18 @@ function entryFor(root, directory) {
       || packagedAssets.length !== assets.length || packagedAssets.some(name => !assets.includes(name)))
       throw new Error(`packages/${zipName}: only declared resources and background/ui assets are allowed`);
     for (const asset of packagedAssets) {
-      const disk = path.join(directory, ...asset.split('/'));
-      if (!fs.existsSync(disk) || !fs.statSync(disk).isFile() || fs.lstatSync(disk).isSymbolicLink()) throw new Error(`plugins/${pluginId}: missing or linked theme resource ${asset}`);
+      let disk = directory;
+      const parts = asset.split('/');
+      for (let index = 0; index < parts.length; index += 1) {
+        disk = path.join(disk, parts[index]);
+        let stat;
+        try { stat = fs.lstatSync(disk); }
+        catch { throw new Error(`plugins/${pluginId}: missing theme resource ${asset}`); }
+        if (stat.isSymbolicLink() || (index < parts.length - 1 && !stat.isDirectory())
+          || (index === parts.length - 1 && !stat.isFile())) {
+          throw new Error(`plugins/${pluginId}: linked or invalid theme resource ${asset}`);
+        }
+      }
       if (!Buffer.from(fs.readFileSync(disk)).equals(byName.get(asset))) throw new Error(`packages/${zipName}: resource differs from source ${asset}`);
     }
     if (!Buffer.from(fs.readFileSync(path.join(directory, 'theme.json'))).equals(byName.get('theme.json')))
@@ -275,9 +290,15 @@ function collectV5(root = ROOT) {
     || new Set(Object.values(discussions)).size !== Object.keys(discussions).length)
     throw new Error('discussion-issues.json 需要为每个插件指定不同的正整数 Issue 编号');
   if (!fs.existsSync(plugins)) return entries;
+  const pluginsStat = fs.lstatSync(plugins);
+  if (pluginsStat.isSymbolicLink() || !pluginsStat.isDirectory()) {
+    throw new Error('plugins/ must be a real directory, not a link');
+  }
   for (const name of fs.readdirSync(plugins).sort()) {
     const directory = path.join(plugins, name);
-    if (!fs.statSync(directory).isDirectory()) continue;
+    const directoryStat = fs.lstatSync(directory);
+    if (directoryStat.isSymbolicLink()) throw new Error(`plugins/${name}: plugin directory cannot be a link`);
+    if (!directoryStat.isDirectory()) continue;
     const entry = entryFor(root, directory);
     if (entry) entries.push({ ...entry,
       ...(Object.hasOwn(discussions, entry.manifest.id) ? { DiscussionIssue: discussions[entry.manifest.id] } : {}) });

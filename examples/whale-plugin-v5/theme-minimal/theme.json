@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "id": "example-theme",
+  "id": "theme-minimal",
   "name": "示例薄荷主题",
   "colors": {
     "accent": "#6FD6C0",

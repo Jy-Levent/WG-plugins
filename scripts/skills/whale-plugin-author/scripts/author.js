@@ -27,8 +27,8 @@ function inspectThemeEntries(entries, directoryId = null) {
 }
 function inspectTheme(directory) {
  const entries={};
- for(const name of ['plugin.json','theme.json'])entries[name]=fs.readFileSync(path.join(directory,name));
- for(const root of ['background','ui']){const visit=rel=>{const abs=path.join(directory,...rel.split('/'));for(const item of fs.readdirSync(abs,{withFileTypes:true})){const name=rel+'/'+item.name;check(!item.isSymbolicLink(),'theme symlinks are forbidden');if(item.isDirectory())visit(name);else{check(item.isFile(),'unsupported theme resource');entries[name]=fs.readFileSync(path.join(directory,...name.split('/')));}}};if(fs.existsSync(path.join(directory,root)))visit(root);}
+ for(const name of ['plugin.json','theme.json']){const file=path.join(directory,name);const stat=fs.lstatSync(file);check(stat.isFile()&&!stat.isSymbolicLink(),`${name} must be a regular file`);entries[name]=fs.readFileSync(file);}
+ for(const root of ['background','ui']){const rootPath=path.join(directory,root);if(!fs.existsSync(rootPath))continue;const rootStat=fs.lstatSync(rootPath);check(!rootStat.isSymbolicLink()&&rootStat.isDirectory(),'theme resource roots must be real directories');const visit=rel=>{const abs=path.join(directory,...rel.split('/'));for(const item of fs.readdirSync(abs,{withFileTypes:true})){const name=rel+'/'+item.name;check(!item.isSymbolicLink(),'theme symlinks are forbidden');if(item.isDirectory())visit(name);else{check(item.isFile(),'unsupported theme resource');entries[name]=fs.readFileSync(path.join(directory,...name.split('/')));}}};if(fs.existsSync(path.join(directory,root)))visit(root);}
  return inspectThemeEntries(entries,path.basename(directory));
 }
 
