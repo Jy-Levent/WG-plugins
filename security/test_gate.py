@@ -737,6 +737,52 @@ class V5DerivationTests(unittest.TestCase):
 
 
 class SnapshotTests(unittest.TestCase):
+    def test_snapshot_downloads_entries_and_theme_assets_as_data(self):
+        import audit
+        tree = {'tree': [
+            {'path': 'plugins/sample/plugin.json', 'type': 'blob', 'mode': '100644', 'size': 2},
+            {'path': 'plugins/sample/plugin.js', 'type': 'blob', 'mode': '100644', 'size': 2},
+            {'path': 'plugins/sample/plugin.wasm', 'type': 'blob', 'mode': '100644', 'size': 2},
+            {'path': 'plugins/sample/theme.json', 'type': 'blob', 'mode': '100644', 'size': 2},
+            {'path': 'plugins/sample/background/page.html', 'type': 'blob', 'mode': '100644', 'size': 2},
+            {'path': 'plugins/sample/ui/page.html', 'type': 'blob', 'mode': '100644', 'size': 2},
+            {'path': 'plugins/sample/src/internal.js', 'type': 'blob', 'mode': '100644', 'size': 2},
+            {'path': 'plugins/sample/tests/worker.test.js', 'type': 'blob', 'mode': '100644', 'size': 2},
+            {'path': 'plugins/sample/LICENSE', 'type': 'blob', 'mode': '100644', 'size': 2},
+        ]}
+        with _tmp() as target, patch.object(audit, 'api', return_value=tree), \
+                patch.object(audit, 'fetch', return_value=b'{}'):
+            gate.snapshot('o/r', 'a' * 40, target)
+            written = sorted(str(path.relative_to(target)).replace('\\', '/') for path in target.rglob('*') if path.is_file())
+        self.assertEqual(written, [
+            'plugins/sample/background/page.html',
+            'plugins/sample/plugin.js',
+            'plugins/sample/plugin.json',
+            'plugins/sample/plugin.wasm',
+            'plugins/sample/theme.json',
+            'plugins/sample/ui/page.html',
+        ])
+
+    def test_snapshot_uses_protocol_limits_for_entries_assets_and_display_images(self):
+        import audit
+        tree = {'tree': [
+            {'path': 'plugins/sample/plugin.js', 'type': 'blob', 'mode': '100644', 'size': 9000},
+            {'path': 'plugins/sample/theme.json', 'type': 'blob', 'mode': '100644', 'size': 8000},
+            {'path': 'plugins/sample/background/page.png', 'type': 'blob', 'mode': '100644', 'size': 4 * 1024 * 1024},
+            {'path': 'plugins/sample/preview.png', 'type': 'blob', 'mode': '100644', 'size': 1024 * 1024},
+        ]}
+        limits = {'maxEntryBytes': 10000, 'maxAssetBytes': 2 * 1024 * 1024,
+                  'maxBackgroundBytes': 5 * 1024 * 1024}
+        with _tmp() as target, patch.object(audit, 'api', return_value=tree), \
+                patch.object(audit, 'fetch', return_value=b'x'):
+            gate.snapshot('o/r', 'a' * 40, target, limits=limits)
+            self.assertTrue((target / 'plugins/sample/plugin.js').is_file())
+            self.assertTrue((target / 'plugins/sample/preview.png').is_file())
+        with _tmp() as target, patch.object(audit, 'api', return_value=tree), \
+                patch.object(audit, 'fetch', return_value=b'x'):
+            with self.assertRaisesRegex(ValueError, 'candidate file too large'):
+                gate.snapshot('o/r', 'a' * 40, target, limits={**limits, 'maxEntryBytes': 8192})
+
     def test_snapshot_uses_protocol_limits_for_manifest_size(self):
         import audit
         tree = {'tree': [
