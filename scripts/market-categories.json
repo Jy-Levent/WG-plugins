@@ -1,0 +1,27 @@
+{
+  "categories": ["chat", "models", "memory", "media", "automation", "utilities"],
+  "existing": {
+    "addressing-guard": "chat",
+    "breeze-sing": "media",
+    "breezeblue-sing": "media",
+    "care-plus": "automation",
+    "codebuddy-cli-model": "models",
+    "context-notes": "memory",
+    "daily-digest": "utilities",
+    "followup-window": "chat",
+    "gengwiki": "models",
+    "gengwiki-companion": "models",
+    "group-invite-reply": "chat",
+    "model-router": "models",
+    "notes": "memory",
+    "quiet-group": "chat",
+    "ruiping": "models",
+    "smart-care": "automation",
+    "text-counter": "utilities",
+    "voice-tone": "media",
+    "wenyan-trim": "chat",
+    "whale-cross-chat-memory": "memory",
+    "whale-dsh-bridge": "models",
+    "xmding": "automation"
+  }
+}

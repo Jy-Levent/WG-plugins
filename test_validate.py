@@ -349,6 +349,19 @@ class V5Tests(unittest.TestCase):
         self.publish_ok(manifest, json.dumps(theme).encode('utf-8'))
         self.assertEqual(validate(self.root), 1)
 
+    def test_category_is_optional_display_metadata_for_plugins(self):
+        entry = self.publish_ok()
+        meta = self.root / 'plugins' / 'example-plugin' / 'market.json'
+        meta.write_text('{"category":"memory"}', encoding='utf-8')
+        self.assertEqual(validate(self.root), 1)  # old index
+        entry['display']['category'] = 'memory'
+        self.write_index([entry])
+        self.assertEqual(validate(self.root), 1)
+        entry['display']['category'] = 'chat'
+        self.assert_rejected(entry=entry, pattern='does not match market metadata')
+        for category in (None, 'theme', ['chat']):
+            meta.write_text(json.dumps({'category': category}), encoding='utf-8')
+            self.assert_rejected(entry=entry, pattern='invalid plugin category')
     def test_legacy_or_level_disguised_themes_are_rejected(self):
         legacy = base_manifest(level=0, minAppVersion='4.3.0')
         self.assert_rejected(legacy, json.dumps(base_theme()).encode('utf-8'), pattern='unsupported plugin level')

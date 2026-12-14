@@ -16,7 +16,7 @@ plugins/<id>/
 
 `id` 为小写字母开头，最多 48 个字符，只含小写字母、数字和短横线。清单使用小写 `id` / `version` / `author`，版本为三段或四段数字。更新同 ID 必须保持作者一致并提高 `version`。
 
-展示元数据只允许 `readme`、`images`、`donation`。README 不超过 64 KiB，图片最多 8 张 PNG/JPG/GIF、单张不超过 2 MiB；本地图片引用须在 images 声明。爱发电链接格式为 `https://afdian.com/a/<名称>`。不要手填更新时间、下载地址或哈希。
+展示元数据接受 `readme`、`images`、`donation`。功能插件也可填写 `category`，可选取值见 [市场分类](../README.md#市场分类)。README 不超过 64 KiB，图片最多 8 张 PNG/JPG/GIF、单张不超过 2 MiB。本地图片引用须在 `images` 声明。爱发电链接格式为 `https://afdian.com/a/<名称>`。更新时间、下载地址和哈希由目录生成器填写。
 
 ## 本地自检：一次生成新版本包
 

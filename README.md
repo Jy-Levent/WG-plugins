@@ -40,6 +40,21 @@ npx skills@1.10.1 add Muzi0336/WG-plugins --skill whale-plugin-author --agent co
 
 `index-v5.json` 由 `scripts/build-index.js` 从 `plugins/` 和 `packages/` 生成，`index-stickers.json` 从 `sticker-packs/` 生成，任何人都不手改目录文件。创作、适配和投稿分别见 [作者指南](docs/authoring.md)、[适配检查](docs/adaptation.md) 和 [投稿指南](docs/submission.md)；表情包协议、字段和本地检查见 [纯数据表情包指南](docs/sticker-packs.md)。
 
+### 市场分类
+
+启动器市场按准入格式展示功能插件、启动器主题、人设包和表情包。功能插件还可以按主要用途筛选，卡片上的 1–4 级标识继续说明运行权限。
+
+| 功能分类 | `market.json` 的 `category` | 常见用途 |
+| --- | --- | --- |
+| 聊天与群聊 | `chat` | 接话、回复规则、群聊管理 |
+| 模型与检索 | `models` | 模型接入、路由、搜索与 Agent 查询 |
+| 记忆与记录 | `memory` | 上下文、跨会话记忆、笔记 |
+| 语音与娱乐 | `media` | 语音语气、点歌、翻唱 |
+| 自动化 | `automation` | 定时任务、主动搭话、自动投递 |
+| 实用工具 | `utilities` | 文本处理、日报整理等手动工具 |
+
+投稿功能插件时，可在 `plugins/<id>/market.json` 填写一个主要用途，例如 `{"category":"memory"}`。生成器将其写入 `index-v5.json` 的 `display.category`。已有插件由市场按主要用途归类。对于没有分类的旧目录和本地插件，启动器会根据清单能力选择默认分类。
+
 ## 2. whale-plugin/1：插件等级与独立主题
 
 数字等级仅用于普通插件（1–4）。主题使用独立 `kind: "theme"` 清单，固定 `theme.json` / `theme-runtime`，不得声明数字 `level`；它支持全局外观、所有页面 UI 与壁纸。旧 0 级及数字等级伪装主题格式不兼容。

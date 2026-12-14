@@ -7,6 +7,7 @@ const path = require('node:path');
 const test = require('node:test');
 const { collect, PREFIX } = require('../scripts/build-index');
 const v5 = require('../scripts/v5');
+const marketCategories = require('../scripts/market-categories.json');
 const { syncDiscussions } = require('../scripts/sync-discussion-issues');
 
 const root = path.resolve(__dirname, '..');
@@ -42,6 +43,25 @@ test('new discussion links point to the new market', () => {
     return { number: 123 };
   });
   assert.ok(created.body.includes(`https://github.com/${repository}/tree/main/plugins/repository-test`));
+});
+
+test('existing plugins get a valid display category without altering their manifest or package', () => {
+  const published = new Map(
+    JSON.parse(read('index-v5.json')).map(entry => [entry.manifest.id, entry]));
+  const entries = collect(root)['index-v5.json'];
+  for (const entry of entries) {
+    const id = entry.manifest.id;
+    const category = marketCategories.existing[id];
+    if (!category) continue;
+    assert.ok(marketCategories.categories.includes(category), category);
+    assert.equal(entry.display.category, category, id);
+    assert.equal(entry.manifest.category, undefined, id);
+    const previous = published.get(id);
+    if (previous && previous.manifest.version === entry.manifest.version) {
+      assert.equal(entry.manifestSha256, previous.manifestSha256, id);
+      assert.deepEqual(entry.package, previous.package, id);
+    }
+  }
 });
 
 test('release sync, submission, and author-tool acquisition use the new repository', () => {
