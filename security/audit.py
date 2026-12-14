@@ -67,6 +67,10 @@ def snapshot(repo, commit, target, limits=None):
     limits = limits if isinstance(limits, dict) else {}
     max_package = int(limits.get('maxPackageBytes', 16 * 1024 * 1024))
     max_manifest = int(limits.get('maxManifestBytes', 32768))
+    max_entry = int(limits.get('maxEntryBytes', 8 * 1024 * 1024))
+    max_theme_asset = max(int(limits.get('maxAssetBytes', 2 * 1024 * 1024)),
+                          int(limits.get('maxBackgroundBytes', 5 * 1024 * 1024)))
+    max_display_image = 2 * 1024 * 1024
     tree = api(f'repos/{repo}/git/trees/{commit}?recursive=1')
     check(not tree.get('truncated'), 'repository tree truncated')
     total = 0
@@ -79,13 +83,15 @@ def snapshot(repo, commit, target, limits=None):
             name,
             re.ASCII,
         )
-        # v5 display 由可信 build-index 从 README/market.json/图片派生，这些也必须作为
-        # 数据进入快照，否则派生出空 display 或漏图，静态门禁会看起来通过却没校验。
+        entry = re.fullmatch(r'plugins/[a-z][a-z0-9-]{0,47}/(?:plugin\.js|plugin\.wasm|theme\.json)', name)
+        theme_asset = re.fullmatch(r'plugins/[a-z][a-z0-9-]{0,47}/(?:background|ui)/.+', name)
+        # v5 display 由可信 build-index 从 README/market.json/图片派生；源码入口、
+        # 主题资源和表情包也必须作为数据进入快照，供 validator 核对包内外字节一致。
         display = re.fullmatch(
             r'plugins/[a-z][a-z0-9-]{0,47}/(?:README\.md|GUIDE\.md|market\.json|[\w.-]+\.(?:png|jpe?g|gif|webp))',
             name, re.IGNORECASE)
         if (name not in CATALOG_NAMES and not name.startswith(('packages/', 'provenance/'))
-                and not sticker_package and not manifest and not display):
+                and not sticker_package and not manifest and not entry and not theme_asset and not display):
             continue
         safe_path(name)
         check(item['type'] == 'blob' and item['mode'] == '100644', 'market data must be ordinary files')
@@ -93,8 +99,12 @@ def snapshot(repo, commit, target, limits=None):
             limit = max_package
         elif manifest:
             limit = max_manifest
+        elif entry:
+            limit = max_entry
+        elif theme_asset:
+            limit = max_theme_asset
         elif display and not name.lower().endswith('.md'):
-            limit = 64 * 1024
+            limit = max_display_image
         elif display:
             limit = 64 * 1024
         else:

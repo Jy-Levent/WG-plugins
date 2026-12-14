@@ -146,6 +146,18 @@ def trusted_protocol(base_repo, commit):
     return registry
 
 
+def snapshot_limits(protocol_data):
+    """Carry the protocol's data limits into the read-only candidate snapshot."""
+    limits = dict(protocol_data.get('limits') or {})
+    themes = protocol_data.get('themes') or {}
+    if isinstance(themes, dict):
+        for key in ('maxAssetBytes', 'maxBackgroundBytes'):
+            value = themes.get(key)
+            if isinstance(value, int) and value > 0:
+                limits[key] = value
+    return limits
+
+
 def read_changed_files(path):
     if path is None:
         return None
@@ -557,8 +569,9 @@ def main():
                 base.mkdir()
                 # P0-3：先取可信 protocol，再让 validator/index 生成看到它。
                 protocol_data = trusted_protocol(base_repo, args.base)
-                snapshot(args.repo, args.ref, root, limits=protocol_data.get('limits'))
-                snapshot(base_repo, args.base, base, limits=protocol_data.get('limits'))
+                limits = snapshot_limits(protocol_data)
+                snapshot(args.repo, args.ref, root, limits=limits)
+                snapshot(base_repo, args.base, base, limits=limits)
                 for target in (root, base):
                     (target / 'protocol.json').write_text(
                         json.dumps({'registry': protocol_data}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
@@ -567,7 +580,7 @@ def main():
                 check(args.changed_files is not None, 'maintenance_without_base',
                       'review requires a base commit or an explicit changed-file list')
                 protocol_data = trusted_protocol(base_repo, args.ref)
-                snapshot(args.repo, args.ref, root, limits=protocol_data.get('limits'))
+                snapshot(args.repo, args.ref, root, limits=snapshot_limits(protocol_data))
                 (root / 'protocol.json').write_text(
                     json.dumps({'registry': protocol_data}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
                 paths = read_changed_files(args.changed_files)
