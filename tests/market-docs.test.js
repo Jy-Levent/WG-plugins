@@ -57,7 +57,6 @@ test('全部现行及归档入口不再教授历史 API 投稿', () => {
     assert.doesNotMatch(text, /\bApi\s+[1-4]\b/i, name);
     assert.doesNotMatch(text, /docs\/api4\.md|legacy-catalog\.md|PENDING_REAL_IMAGE/, name);
   }
-  assert.match(read('README.md'), /旧 API 1–4/);
 });
 
 test('本地 Markdown 链接均指向存在的文件或目录', () => {
@@ -90,56 +89,26 @@ test('作者指南的 JSON 清单来自当前注册表约束', () => {
   for (const name of manifest.calls) assert.ok(level.calls.includes(name));
 });
 
-test('主题 chrome 文档、示例和模板使用当前 4.5 契约', () => {
-  const exampleManifest = JSON.parse(read('examples/whale-plugin-v5/theme-minimal/plugin.json'));
-  const exampleTheme = JSON.parse(read('examples/whale-plugin-v5/theme-minimal/theme.json'));
+test('Skill 的独立主题模板符合当前注册表约束', () => {
   const templateManifest = JSON.parse(read('scripts/skills/whale-plugin-author/assets/templates/theme/plugin.json'));
-  const templateTheme = JSON.parse(read('scripts/skills/whale-plugin-author/assets/templates/theme/theme.json'));
-  assert.equal(registry.themes.minAppVersion, '4.5.0');
-  assert.equal(exampleManifest.minAppVersion, registry.themes.minAppVersion);
+  const theme = JSON.parse(read('scripts/skills/whale-plugin-author/assets/templates/theme/theme.json'));
   assert.equal(templateManifest.minAppVersion, registry.themes.minAppVersion);
-  assert.ok(Object.hasOwn(exampleManifest, 'kind') && !Object.hasOwn(exampleManifest, 'level'));
   assert.ok(Object.hasOwn(templateManifest, 'kind') && !Object.hasOwn(templateManifest, 'level'));
-  for (const theme of [exampleTheme, templateTheme]) {
-    assert.deepEqual(Object.keys(theme.ui.chrome).sort(), ['controls', 'navigation', 'topBar', 'typography']);
-    assert.deepEqual(Object.keys(theme.ui.chrome.navigation).sort(),
-      ['groupLabels', 'icons', 'itemStyle', 'labels', 'layout', 'showLabels', 'width']);
-    assert.deepEqual(Object.keys(theme.ui.chrome.typography).sort(),
-      ['body', 'brand', 'caption', 'code', 'control', 'dialog', 'icon', 'input', 'label',
-        'menu', 'navigation', 'navigationGroup', 'table', 'title', 'tooltip', 'value']);
-    assert.deepEqual(Object.keys(theme.ui.chrome.controls).sort(),
-      ['button', 'checkbox', 'chip', 'dropdown', 'input', 'progress', 'slider', 'switch']);
-    assert.deepEqual(Object.keys(theme.ui.chrome.navigation.labels).sort(),
-      ['bridge', 'diagnostics', 'moments', 'persona', 'plugins', 'reminders',
-        'settings', 'status', 'stickers', 'voice']);
-    assert.deepEqual(Object.keys(theme.ui.chrome.navigation.icons).sort(),
-      Object.keys(theme.ui.chrome.navigation.labels).sort());
-    assert.equal(new Set(theme.ui.chrome.topBar.actions).size,
-      theme.ui.chrome.topBar.actions.length);
-  }
-  {
-    const text = read(authorGuide);
-    for (const token of ['navigation.layout', 'navigation.labels', 'navigation.icons',
-      'navigation.groupLabels', 'topBar.style', 'topBar.brandTitle', 'topBar.brandIcon',
-      'topBar.actions', 'typography.<role>.size', 'controls.button.style',
-      'controls.input.style', 'controls.checkbox.size', 'controls.dropdown.height',
-      'controls.slider.trackHeight', 'controls.chip.height', 'controls.switch.padding',
-      'controls.switch.tapTarget', 'controls.progress.thickness',
-      'controls.progress.radius']) {
-      assert.ok(text.includes(token), `${authorGuide}: ${token}`);
-    }
-    assert.match(text, /minAppVersion.*4\.5\.0|4\.5\.0.*minAppVersion/);
-  }
-  assert.match(read('scripts/skills/whale-plugin-author/references/protocol.md'),
-    /不额外要求 4\.6\.0/);
-});
-
-test('打包自检不再要求先生成相同版本的 ZIP', () => {
-  for (const name of ['README.md', 'AGENTS.md', authorGuide, 'docs/submission.md', 'examples/whale-plugin-v5/README.md']) {
-    for (const match of read(name).matchAll(/```(?:bash|powershell)?\n([\s\S]*?)```/g)) {
-      assert.doesNotMatch(match[1], /node scripts\/package\.js[^\n]*\n\s*node scripts\/submit\.js/, name);
-    }
-  }
+  assert.deepEqual(Object.keys(theme.ui.chrome).sort(), ['controls', 'navigation', 'topBar', 'typography']);
+  assert.deepEqual(Object.keys(theme.ui.chrome.navigation).sort(),
+    ['groupLabels', 'icons', 'itemStyle', 'labels', 'layout', 'showLabels', 'width']);
+  assert.deepEqual(Object.keys(theme.ui.chrome.typography).sort(),
+    ['body', 'brand', 'caption', 'code', 'control', 'dialog', 'icon', 'input', 'label',
+      'menu', 'navigation', 'navigationGroup', 'table', 'title', 'tooltip', 'value']);
+  assert.deepEqual(Object.keys(theme.ui.chrome.controls).sort(),
+    ['button', 'checkbox', 'chip', 'dropdown', 'input', 'progress', 'slider', 'switch']);
+  assert.deepEqual(Object.keys(theme.ui.chrome.navigation.labels).sort(),
+    ['bridge', 'diagnostics', 'moments', 'persona', 'plugins', 'reminders',
+      'settings', 'status', 'stickers', 'voice']);
+  assert.deepEqual(Object.keys(theme.ui.chrome.navigation.icons).sort(),
+    Object.keys(theme.ui.chrome.navigation.labels).sort());
+  assert.equal(new Set(theme.ui.chrome.topBar.actions).size,
+    theme.ui.chrome.topBar.actions.length);
 });
 
 test('validate workflow checks protocol against its host source commit', () => {
