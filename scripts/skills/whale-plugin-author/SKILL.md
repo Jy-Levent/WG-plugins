@@ -2,12 +2,12 @@
 name: whale-plugin-author
 description: 制作、测试、打包和投稿鲸鲸插件、独立主题及表情资源包。支持从图片和逐图标注离线生成语义向量、校验 whale-sticker-pack/1 ZIP。功能插件优先选择最低充分等级。
 metadata:
-  version: 1.3.0
+  version: 1.3.1
 ---
 
 # 鲸鲸插件作者
 
-默认只用本 skill，不下载宿主源码。先分析必要/可选功能、触发、输入输出、数据、外部服务和设置，不先选语言。
+插件、主题和表情资源包的制作说明、模板和工具统一由本 Skill 提供。默认在独立项目中制作，不需要市场或宿主仓库。只有用户明确要求投稿时才进入市场投稿流程。先分析必要/可选功能、触发、输入输出、数据、外部服务和设置，不先选语言。
 
 ## 先区分表情资源和功能插件
 
@@ -27,7 +27,8 @@ metadata:
 
 ## 按需读取
 
-- [协议参考](references/protocol.md)：ABI、清单、授权、生命周期；机器契约见 `protocol.json` 的 registry。文档随市场维护，机器契约和纯校验模块来自 source.json 标记的同一宿主提交。
+- [插件和主题创作](references/authoring.md)及[4 级 Node](references/node-plugins.md)提供清单、处理器、设置和测试示例。迁移已有作品请看[适配检查](references/adaptation.md)。
+- [协议参考](references/protocol.md)：ABI、清单、授权、生命周期；机器契约见 `protocol.json` 的 registry。插件机器契约与校验模块的来源见 source.json。
 - [Agent 查询工具](references/agent-tools.md)：2 级受限 Wasm 与 4 级 Node 的 `agent.tool@1` 清单、授权边界和模板。
 - [当前宿主能力与边界](references/host-capabilities.md)：route/pass、图片、记忆、人设、进程、转发及设置控件。
 - [制作与测试](references/workflow.md)：独立命令、源码构建、字段查询、排错和交付。
@@ -35,7 +36,7 @@ metadata:
 
 先区分宿主 main 开发契约与正式客户端版本；快照里有能力不代表已发布的旧客户端可用，不降低 minAppVersion 来绕过。不要凭记忆写字段或固定能力数量。通过 `protocol.json` 查询 provider/call 对应的 schema；未登记就不支持。
 
-## 执行
+## 插件和主题的制作步骤
 
 1. 定范围和等级，主题选 `assets/templates/theme`；插件选择 `assets/templates/1` 至 `4`。2 级只读 Agent 工具用 `agent-tool`；需要联网的 4 级 Agent 工具用 `agent-tool-node`；额外 Node 示例为 host-tool、scheduled-task，不能作为低等级需求的默认模板。
 2. 用 `scripts/author.js init <新目录> <等级|agent-tool|agent-tool-node>` 初始化独立作者目录，修改清单、入口、源码、设置、README 与 `market.json`。

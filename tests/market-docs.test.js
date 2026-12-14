@@ -14,18 +14,39 @@ const docs = ['README.md', 'AGENTS.md', '.github/pull_request_template.md',
   ...walk('docs'), ...walk('examples'), ...walk('security'), ...walk('plugins')];
 const registry = JSON.parse(read('protocol.json')).registry;
 
-test('创作、适配、投稿与 Node 指南各有入口', () => {
-  for (const name of ['authoring', 'adaptation', 'submission', 'node-plugins']) {
-    assert.match(read(`docs/${name}.md`), /whale-plugin\/1/);
-    assert.ok(read('README.md').includes(`docs/${name}.md`), name);
-    assert.ok(read('AGENTS.md').includes(`docs/${name}.md`), name);
+const skill = 'scripts/skills/whale-plugin-author';
+const authorGuide = skill + '/references/authoring.md';
+
+test('制作指南只随 Skill 维护，市场保留 Skill 和投稿入口', () => {
+  for (const name of ['README.md', 'AGENTS.md', 'docs/submission.md', 'docs/sticker-packs.md']) {
+    assert.ok(read(name).includes(skill + '/SKILL.md'), name);
+  }
+  for (const name of ['README.md', 'AGENTS.md']) {
+    assert.ok(read(name).includes('docs/submission.md'), name);
+  }
+  for (const name of ['authoring', 'adaptation', 'node-plugins']) {
+    // 已发布插件和归档说明仍指向旧地址。兼容页只允许一条直达 Skill 的链接。
+    const oldPath = 'docs/' + name + '.md';
+    if (fs.existsSync(path.join(root, oldPath))) {
+      assert.equal(read(oldPath).trim(), '[whale-plugin-author](../' + skill + '/references/' + name + '.md)');
+    }
+    assert.ok(read(skill + '/SKILL.md').includes('references/' + name + '.md'), name);
+    assert.match(read(skill + '/references/' + name + '.md'), /whale-plugin\/1/);
+  }
+  assert.match(read(authorGuide), /scripts\/author\.js init/);
+  assert.doesNotMatch(read(authorGuide), /Copy-Item|scripts\/submit\.js|examples\/whale-plugin-v5/);
+  for (const name of ['README.md', 'AGENTS.md', '.github/pull_request_template.md', ...walk('docs'), ...walk('examples')]) {
+    assert.doesNotMatch(read(name), /scripts\/author\.js\s+(?:init|pack|sticker-pack)|exports\.providers\s*=|assets\/templates\/|^#{1,4} (?:插件创作|从图片到资源包|从可安装示例开始)/m, name);
   }
 });
 
-test('docs 下每篇长期文档都有 README 或 AGENTS 入口', () => {
+test('市场文档有长期入口，旧链接仅供历史说明使用', () => {
   for (const name of walk('docs')) {
-    const link = name.replace(/^docs\//, 'docs/');
-    assert.ok(read('README.md').includes(link) || read('AGENTS.md').includes(link),
+    if (['docs/authoring.md', 'docs/adaptation.md', 'docs/node-plugins.md'].includes(name)) {
+      assert.ok(docs.some(file => file.startsWith('plugins/') && read(file).includes(name)), name);
+      continue;
+    }
+    assert.ok(read('README.md').includes(name) || read('AGENTS.md').includes(name),
       `${name} 没有长期入口；一次性发布说明不要放进 docs/`);
   }
 });
@@ -51,7 +72,7 @@ test('本地 Markdown 链接均指向存在的文件或目录', () => {
 });
 
 test('作者指南的 JSON 清单来自当前注册表约束', () => {
-  const blocks = [...read('docs/authoring.md').matchAll(/```json\n([\s\S]*?)```/g)];
+  const blocks = [...read(authorGuide).matchAll(/```json\n([\s\S]*?)```/g)];
   const manifests = blocks.flatMap(block => { try { return [JSON.parse(block[1])]; } catch { return []; } })
     .filter(value => value && value.format === 'whale-plugin/1');
   assert.ok(manifests.length >= 1);
@@ -96,8 +117,8 @@ test('主题 chrome 文档、示例和模板使用当前 4.5 契约', () => {
     assert.equal(new Set(theme.ui.chrome.topBar.actions).size,
       theme.ui.chrome.topBar.actions.length);
   }
-  for (const name of ['docs/authoring.md', 'scripts/skills/whale-plugin-author/references/authoring.md']) {
-    const text = read(name);
+  {
+    const text = read(authorGuide);
     for (const token of ['navigation.layout', 'navigation.labels', 'navigation.icons',
       'navigation.groupLabels', 'topBar.style', 'topBar.brandTitle', 'topBar.brandIcon',
       'topBar.actions', 'typography.<role>.size', 'controls.button.style',
@@ -105,7 +126,7 @@ test('主题 chrome 文档、示例和模板使用当前 4.5 契约', () => {
       'controls.slider.trackHeight', 'controls.chip.height', 'controls.switch.padding',
       'controls.switch.tapTarget', 'controls.progress.thickness',
       'controls.progress.radius']) {
-      assert.ok(text.includes(token), `${name}: ${token}`);
+      assert.ok(text.includes(token), `${authorGuide}: ${token}`);
     }
     assert.match(text, /minAppVersion.*4\.5\.0|4\.5\.0.*minAppVersion/);
   }
@@ -114,7 +135,7 @@ test('主题 chrome 文档、示例和模板使用当前 4.5 契约', () => {
 });
 
 test('打包自检不再要求先生成相同版本的 ZIP', () => {
-  for (const name of ['README.md', 'AGENTS.md', 'docs/authoring.md', 'docs/submission.md', 'examples/whale-plugin-v5/README.md']) {
+  for (const name of ['README.md', 'AGENTS.md', authorGuide, 'docs/submission.md', 'examples/whale-plugin-v5/README.md']) {
     for (const match of read(name).matchAll(/```(?:bash|powershell)?\n([\s\S]*?)```/g)) {
       assert.doesNotMatch(match[1], /node scripts\/package\.js[^\n]*\n\s*node scripts\/submit\.js/, name);
     }

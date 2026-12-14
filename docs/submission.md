@@ -1,24 +1,16 @@
 # 插件市场投稿指南
 
-当前市场接收鲸鲸 4.3 的 `whale-plugin/1` 插件和主题，清单以 `protocol.json` 为准。独立纯数据表情包使用 `whale-sticker-pack/1`，完整规则见 [纯数据表情包投稿指南](sticker-packs.md)。创作从 [作者指南](authoring.md) 开始；适配现有实现先看 [适配检查](adaptation.md)。
+本页适用于已经完成制作的作品。功能插件与主题按 `whale-plugin/1` 和市场 `protocol.json` 验收。制作与适配统一使用 [whale-plugin-author](../scripts/skills/whale-plugin-author/SKILL.md)。表情资源包请直接查看[独立投稿规则](sticker-packs.md)。
 
-## 准备源码和资料
+## 功能插件与主题
 
-```text
-plugins/<id>/
-  plugin.json
-  theme.json / plugin.wasm / plugin.js   # 按等级只选一个入口
-  README.md                              # 用途、声明、设置 JSON、测试与限制
-  market.json                            # 可选
-  preview.png                            # 可选
-  src/、tests/                           # 可选源码和行为测试
-```
+PR 只提交 `plugins/<id>/` 下的源码和展示资料，以及 `packages/<id>-<version>.zip`。README 应说明用途、权限、设置、测试结果和使用限制。
 
 `id` 为小写字母开头，最多 48 个字符，只含小写字母、数字和短横线。清单使用小写 `id` / `version` / `author`，版本为三段或四段数字。更新同 ID 必须保持作者一致并提高 `version`。
 
 展示元数据只允许 `readme`、`images`、`donation`。README 不超过 64 KiB，图片最多 8 张 PNG/JPG/GIF、单张不超过 2 MiB；本地图片引用须在 images 声明。爱发电链接格式为 `https://afdian.com/a/<名称>`。不要手填更新时间、下载地址或哈希。
 
-## 本地自检：一次生成新版本包
+## 投稿自检
 
 在市场仓库根目录执行：
 
@@ -28,36 +20,19 @@ node scripts/submit.js plugins/<id>
 
 该命令先打包为 `packages/<id>-<version>.zip`，再在临时副本生成目录并调用 `validate.py`，不会联网、提交或推送。Python 缺失时会提示跳过校验，此时不能把结果当成完整通过。已存在的同版本包会拒绝覆盖；不要先运行 package 再重复运行 submit。
 
-单独打包可用 `node scripts/package.js plugins/<id>`；这只生成安装包，不完成市场自检。`node scripts/build-index.js --out <临时目录>` 只导出目录 JSON，不复制完整仓库。要手动验证新投稿，必须在包含源码、安装包和协议文件的完整临时副本中生成目录并运行校验；普通作者直接使用 submit。
-
 `python validate.py` 校验的是当前工作区已经存在的目录，不能代替对未入目录的新包检查。`build-index.js --check` 仅检查已提交目录是否同步，新投稿目录尚未由 CI 生成时可能报告漂移，不是让作者提交目录补丁。
 
-ZIP 根目录只能是清单和等级入口。可执行插件不需要另写 provenance 或作者签名文件；来源与包哈希由可信门禁报告绑定。人设包的独立格式说明集中在 [根 README](../README.md#人设包)。
+功能插件 ZIP 仅含清单和入口，独立主题还可包含声明的本地资源。无需新增 provenance 或作者签名文件。来源与包哈希由可信门禁报告绑定。
 
 ## 纯数据表情包
 
-表情包不属于插件等级体系。提交文件固定为 `sticker-packs/<id>-<version>.zip`，包内只允许 `manifest.json`、`semantics.json`、`vectors.json` 和清单声明的图片。市场投稿必须带完整合法语义和向量，使用标准 store 或 deflate，禁止链接、重复路径、重复 JSON 键和其他文件。
-
-作者在仓库根目录执行：
-
-```bash
-node scripts/submit-sticker-pack.js /path/to/<id>-<version>.zip
-```
-
-命令先在临时副本中完成目录生成和 `validate.py` 校验，全部通过后才把 ZIP 放入 `sticker-packs/`。它需要本机 Python，不联网、不提交、不推送，也不修改 `index-stickers.json`。PR 只提交该 ZIP，目录由 CI 生成。字段、版本、大小限制和本地临时副本验证方法见 [表情包指南](sticker-packs.md)。
+按[表情包投稿规则](sticker-packs.md)校验 `whale-sticker-pack/1`。PR 只新增 `sticker-packs/<id>-<version>.zip`。
 
 ## 提交 PR
 
-目标固定为 `Muzi0336/WG-plugins:main`。只提交 `plugins/<id>/` 内的源码、展示资料和 `packages/<id>-<version>.zip`。不要手改任何 `index*.json`，不要把检查器、工作流、市场通用文档与插件数据混在同一 PR。
+目标为 `Muzi0336/WG-plugins:main`。按作品类型提交上述文件，不手改 `index*.json`。检查器、工作流和市场文档的维护请与投稿分开。
 
-```bash
-git add plugins/<id> packages/<id>-<version>.zip
-git commit -m "新增 <插件名> <版本>"
-git push -u origin <你的分支>
-gh pr create --repo Muzi0336/WG-plugins --base main --head <你的分支>
-```
-
-PR 写明最低客户端、等级、provides/calls、数据访问、构建步骤、设置示例、实际测试和未验证部分。缺正式客户端时不能写已完成试装；没有账号时可交付源码及 ZIP，请愿意代交的协作者投稿。
+按 [PR 模板](../.github/pull_request_template.md)填写适用项，说明实际测试和未验证部分。没有账号时可把投稿文件交给协作者代交。
 
 ## CI 和上架
 

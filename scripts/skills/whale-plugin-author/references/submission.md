@@ -1,6 +1,6 @@
 # 插件市场投稿指南
 
-当前市场接收鲸鲸 4.3 的 `whale-plugin/1` 插件和主题，清单以 `protocol.json` 为准。创作从 [作者指南](authoring.md) 开始；适配现有实现先看 [适配检查](adaptation.md)。
+市场接收 `whale-plugin/1` 插件和主题，清单以 `protocol.json` 为准。创作从 [作者指南](authoring.md) 开始；适配现有实现先看 [适配检查](adaptation.md)。
 
 纯数据表情包按[独立投稿流程](sticker-packs.md)操作，只新增 `sticker-packs/<id>-<version>.zip`。下文的插件源码和入口规则仅适用于插件与主题。
 
@@ -34,7 +34,7 @@ node scripts/submit.js plugins/<id>
 
 `python validate.py` 校验的是当前工作区已经存在的目录，不能代替对未入目录的新包检查。`build-index.js --check` 仅检查已提交目录是否同步，新投稿目录尚未由 CI 生成时可能报告漂移，不是让作者提交目录补丁。
 
-ZIP 根目录只能是清单和等级入口。可执行插件不需要另写 provenance 或作者签名文件；来源与包哈希由可信门禁报告绑定。人设包的独立格式说明集中在 [根 README](https://github.com/Muzi0336/WG-plugins/blob/main/README.md#人设包)。
+功能插件 ZIP 根目录只能是清单和等级入口，独立主题可包含声明的本地资源。可执行插件不需要另写 provenance 或作者签名文件；来源与包哈希由可信门禁报告绑定。人设包沿用独立格式，清单标识为 `Api: 1`、`Kind: "persona"`，`persona.json` 只含 `customPrompt` 正文。
 
 ## 提交 PR
 

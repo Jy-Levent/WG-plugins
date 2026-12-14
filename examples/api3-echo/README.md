@@ -1,5 +1,3 @@
-# 示例归档入口
+# 历史示例
 
-此目录保留既有实现用于追溯，不是当前市场的创作或投稿模板。协议历史说明集中在 [根 README](../../README.md#历史兼容说明)。
-
-面向鲸鲸 4.3 创作时，从 [当前示例](../whale-plugin-v5/README.md) 复制主题或 Node 项目；聊天增强按 [创作指南](../../docs/authoring.md) 选择 3 级受限 Wasm，并按 [适配检查](../../docs/adaptation.md) 构建真实入口和行为测试。不要直接把本目录清单或 ZIP 作为当前协议投稿。
+此目录只保留历史实现，见[历史兼容说明](../../README.md#历史兼容说明)。新作品统一使用 [whale-plugin-author](../../scripts/skills/whale-plugin-author/SKILL.md)。

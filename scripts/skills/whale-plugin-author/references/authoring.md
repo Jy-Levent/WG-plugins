@@ -1,6 +1,6 @@
 # 插件创作指南（whale-plugin/1）
 
-本文面向鲸鲸 4.5 插件市场。先确定用户要完成的行为，再选择等级、扩展点和授权。当前协议的事实源是市场根目录的 `protocol.json`：使用 `registry.levels`、`registry.providers`、`registry.calls` 和 `registry.schemas`，不要凭相近名称猜接口。
+本文面向鲸鲸 4.5 插件市场。先确定用户要完成的行为，再选择等级、扩展点和授权。当前协议的事实源是本 Skill 根目录的 `protocol.json`：使用 `registry.levels`、`registry.providers`、`registry.calls` 和 `registry.schemas`，不要凭相近名称猜接口。
 
 分享图片、逐图含义和向量时，走[纯数据表情包流程](sticker-packs.md)。用 `whale-sticker-pack/1` 打包，无需插件入口或等级。下文适用于功能插件和主题。
 
@@ -16,17 +16,20 @@
 
 等级由实际入口及能力决定。不能把需要 Node 的实现改成低等级标签。3 级支持的聊天扩展点以 `registry.levels["3"].providers` 为准；4 级也只能调用自己声明且宿主启用的能力。
 
-## 从可安装示例开始
+## 初始化独立项目
 
-在市场仓库根目录执行以下命令，先复制一份，再改自己的 ID、名称和作者。示例目录不是已上架插件。
+在安装好的 Skill 目录运行下列命令。将示例路径换成自己的项目路径，末级目录名会成为作品 ID。工具拒绝覆盖已有目录。
 
-```powershell
-Copy-Item scripts/skills/whale-plugin-author/assets/templates/4 plugins/my-tool -Recurse
+```bash
+node scripts/author.js init "/path/to/my-tool" 2
+node scripts/author.js init "/path/to/my-theme" theme
 ```
 
-制作主题时复制 `scripts/skills/whale-plugin-author/assets/templates/theme`；主题使用 `kind: "theme"` 且不得声明 `level`，可在 `ui.chrome` 定制导航标签/图标/分组、顶栏品牌与操作、排版，以及按钮、输入框、复选框、下拉框、滑块、chip、开关和进度 token。制作 Wasm 时需要自己的源码、构建步骤和真实 `plugin.wasm`；已有 `plugins/group-invite-reply/` 的构建与测试可供理解 gate 行为，但它是已发布插件，不要覆盖其源码或安装包。
+手动文本工具可从 2 级起步。若还需要读取宿主版本，可用 4 级模板并参考 [Node 示例](node-plugins.md)。Wasm 项目按[独立制作与验证](workflow.md)构建。主题使用独立的 `kind: "theme"`，不声明数字等级。
 
-4 级最小清单：
+## 清单和处理器示例
+
+下方用 4 级 Node 展示清单和处理器的对应关系。只有字符计数需求时使用 2 级即可。
 
 ```json
 {
@@ -154,9 +157,8 @@ exports.providers = {
 ## 自测与交付
 
 1. 为实际行为写测试：正常输入、空输入、范围边界、禁用和依赖不可用；修改设置后结果应符合预期。
-2. 市场静态自检使用 `node scripts/submit.js plugins/my-tool`。它生成新版本包、在临时副本生成目录并调用 Python 校验；若提示缺少 Python，应安装后重新验证，不能声称检查已通过。
-3. 使用随 skill 的 `node <skill>/scripts/author.js validate <绝对目录>`、`test <绝对目录>`、`market-check <绝对目录>` 和 `trial <绝对目录>`；这些都是静态检查，trial 不会试运行。另跑作者行为测试，不能把静态通过当作行为通过。
-4. 在目标客户端验证安装、授权拒绝与允许、设置、运行、停用、更新和卸载。没有客户端时，如实写「未完成客户端试装」。
-5. 按 [投稿指南](submission.md) 提交源码和固定版本 ZIP。宿主接口有缺口时交付草稿和缺口说明，不能伪造等价实现。
+2. 按[独立制作与验证](workflow.md)构建和打包。使用随 Skill 的 `node <skill>/scripts/author.js validate <绝对目录>`、`test <绝对目录>`、`market-check <绝对目录>` 和 `trial <绝对目录>`；这些都是静态检查，trial 不会试运行。另跑作者行为测试，不能把静态通过当作行为通过。
+3. 在目标客户端验证安装、授权拒绝与允许、设置、运行、停用、更新和卸载。没有客户端时，如实写「未完成客户端试装」。
+4. 默认交付独立源码和固定版本 ZIP。用户明确要求投稿后，按[投稿指南](submission.md)进行市场自检。宿主接口有缺口时交付草稿和缺口说明，不能伪造等价实现。
 
 复制主题示例并修改插件 ID 时，`theme.json` 的 `id` 也必须与 `plugin.json` 同步，否则包校验会拒绝。
