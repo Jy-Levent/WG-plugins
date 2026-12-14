@@ -1,6 +1,6 @@
 /*
  * WhaleGirl orange-album market-standard（whale-plugin/1 level4）自包含构建产物。
- * 仅使用官方公开的 tool.run@1 + settings + 插件数据目录；不含增强版宿主调用。
+ * 仅使用 whale-plugin/1 公开的 providers、calls、settings 与插件数据目录；不含增强版宿主私有接口。
  * 由 build.mjs 从 src/** 生成；请勿手改。
  */
 var __modules = Object.create(null);
@@ -689,7 +689,7 @@ function createMarketChat({root,settings,clock,generate,resolveFile}) {
         return result(action,{request:display(stopped||saved)});
       }
       let receipt;
-      try{receipt=await call('message.sendImage@1',{file:image,chatId:target,name:target,chatType:'private'});}
+      try{receipt=await call('message.sendImage@1',{file:image,chatId:target,name:target.slice(0,80),chatType:'private'});}
       catch{
         const unknown=await patch(id,'enqueueing',{phase:'unconfirmed',code:'queue_result_unknown'});
         return result(action,{request:display(unknown||{id,phase:'unconfirmed',assetId})});
@@ -729,8 +729,8 @@ module.exports={createMarketChat};
 __modules["marketConfig"] = function (module, exports, __require, require) {
 'use strict';
 
-// 市场标准版（MR-B1）的静态配置：只允许使用官方 whale-plugin/1 四级宿主公开的
-// tool.run@1 + settings + 插件数据目录。这里不引入任何本机专有调用名。
+// 市场标准版（MR-B1）静态配置：只使用 whale-plugin/1 清单声明的 providers、
+// calls、settings 与插件数据目录。这里不引入任何本机专有调用名。
 // 配置与宿主默认值保持一致，便于与增强版共用同一套 Vault / imageProviders。
 
 const MARKET_VERSION = '0.11.4';
@@ -745,7 +745,7 @@ const MARKET_PACKAGE = Object.freeze({
   runtime: 'node-full',
 });
 
-// 只读动作 + 明确确认后才能产生副作用的动作。没有自动创作、没有聊天触发。
+// 只读动作 + 明确确认后才能产生副作用的动作；自动功能由设置单独开启。
 const MARKET_ACTIONS = Object.freeze([
   'status',
   'import',
@@ -917,11 +917,11 @@ const SETTING_DEFINITIONS = Object.freeze([
 const UNAVAILABLE_FEATURES = Object.freeze({
   chat_trigger: {
     available: false,
-    reason: '市场版只观察明确画图指令和固定私聊，不读取聊天历史或附件；每单必须由管理员在本机确认。',
+    reason: '固定私聊的新「画图：」指令已支持；不支持任意聊天触发，也不读取聊天历史或附件，自动处理需另行开启并使用独立月额度。',
   },
   authorized_image_delivery: {
     available: false,
-    reason: '市场版可在本机确认后走原版表情包队列，查询任务回执；不能自动向任意私聊发送。',
+    reason: '固定私聊点画可走原版表情包队列并查询回执；自动发送只面向预设目标，不能向任意会话发送，排队不等于送达。',
   },
   host_verified_identity_approval: {
     available: false,
@@ -929,7 +929,7 @@ const UNAVAILABLE_FEATURES = Object.freeze({
   },
   automatic_creation: {
     available: false,
-    reason: '默认只建本地草稿；可另行开启日记自主生图并设置独立月额度，不自动发送。',
+    reason: '支持日记灵感自主生图并设置独立月额度；不支持聊天灵感、连续按镜自主续画或自动分享，不自动发送。',
   },
   arbitrary_host_media_import: {
     available: false,
@@ -1158,9 +1158,10 @@ __modules["marketEntry"] = function (module, exports, __require, require) {
 /**
  * 市场标准版（whale-plugin/1 level4）唯一公开入口。
  *
- * 只用官方 Worker 契约暴露的两样东西：
- *  - providers['tool.run@1']：手动工具调用，输入/输出都是普通 JSON；
- *  - context.settings：宿主按 settingsSchema 校验后的用户设置。
+ * 只使用官方 Worker 契约公开的入口：
+ *  - providers：tool.run@1、task.tick@1 与 chat.received@1；
+ *  - context.settings：宿主按 settingsSchema 校验后的用户设置；
+ *  - context.host.call：仅调用清单 calls 中声明的宿主能力。
  *
  * 官方契约没有数据目录字段，但宿主以插件数据目录作为 Worker 的 cwd
  * （unifiedPluginRuntime.js 中 spawn 的 cwd: pluginData），因此持久化一律放在 process.cwd()，
@@ -1448,12 +1449,12 @@ const { createMarketDrafts } = __require("marketDrafts");
 const { createMarketGrowth } = __require("marketGrowth");
 const { createMarketChat } = __require("marketChat");
 
-// 市场标准版运行时：只做“本地 Vault + 人工确认导入 + 显式手动生成 + 列表/读取”。
+// 市场标准版运行时：本地 Vault + 手动工具 + 可选固定私聊点画与日记灵感。
 // 设计边界（MR-B1）：
 // 1. 所有落盘都在宿主分配的插件数据目录（官方 worker 以该目录为 cwd）；
 // 2. 导入只接受 <pluginData>/inbox/ 内用户显式放入的文件，拒绝任意宿主媒体路径；
-// 3. 不注册聊天、定时、发送、视觉分析能力，也不伪造 albumAuth / 家长身份；
-// 4. 生成前依次检查：显式确认 → cloudEnabled → 参考图权限 → 预算 → Key；
+// 3. 只注册清单声明的 providers/calls，不伪造 albumAuth / 家长身份；
+// 4. 自动功能默认关闭；生成前依次检查确认/开关 → 参考图权限 → 独立预算 → Key；
 //    任一失败都在调用服务商之前返回，绝不重试付费请求。
 
 const fsp = require('node:fs/promises');
