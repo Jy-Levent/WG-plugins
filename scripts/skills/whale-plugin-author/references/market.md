@@ -57,17 +57,22 @@ python <skill-installer>/scripts/install-skill-from-github.py --repo Muzi0336/WG
 7. main 合并后工作流生成索引/讨论入口、同步下载资产；正式 security 流程对实际通过检查且重验哈希的包产生 attestation。PR 不签正式包，selftest 不替代正式门禁。
 8. 合并、索引生成成功、资源可用、客户端可见是不同状态。客户端从市场索引及其包/展示 URL 获取，缓存/刷新时机取决于客户端版本；不承诺即时上架或自动远程停用。
 
-README ≤64 KiB；图片最多8张、每张≤2 MiB；market.json 只允许 readme/images/donation。精确格式由工具校验。默认 README.md；设置、预览、运行都在插件卡片设置，不新增启动器入口。
+### 展示元数据
+
+README ≤64 KiB，图片最多 8 张，每张 ≤2 MiB。`market.json` 可填写 `readme`、`images`、`donation`，功能插件也可填写 `category`。默认使用 `README.md`。
 
 `plugin.json.description` 会进入市场卡片，只展示前 30 个 Unicode 文本元素；超过 30 字时显示前 29 字加省略号。核心用途写在前 30 字，完整说明放在 README。
 
-`market.json` 初始化时只声明 README；需要图文预览或捐赠时再补：
+运行 `node scripts/author.js categories` 查看六个用途及对应 ID。以插件最常被用来完成的任务选择一个，例如记录和回读笔记使用 `memory`。新建时可用 `init sample-notes 4 --category memory`，已有项目可直接编辑 `market.json`。分类与权限等级独立，主题、人设包和表情资源包使用各自的市场类型。
+
+`market-check` 返回市场分类 ID 和卡片标签。选填字段省略时，目录生成器使用已有归类记录或按清单能力确定分类。示例文件如下。
 
 ```json
 {
   "readme": "README.md",
   "images": ["preview.png"],
-  "donation": { "afdian": "https://afdian.com/a/your-name" }
+  "donation": { "afdian": "https://afdian.com/a/your-name" },
+  "category": "memory"
 }
 ```
 

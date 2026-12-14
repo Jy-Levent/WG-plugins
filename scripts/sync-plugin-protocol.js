@@ -68,6 +68,8 @@ function sync(root, hostRoot, { ref = 'HEAD', copiedAt = new Date().toISOString(
   }
   const validator = normalize(fs.readFileSync(path.join(root, 'validate.py')));
   writes.set('scripts/skills/whale-plugin-author/scripts/lib/market-validate.py', validator);
+  const categories = normalize(fs.readFileSync(path.join(root, 'scripts/market-categories.json')));
+  writes.set('scripts/skills/whale-plugin-author/scripts/lib/market-categories.json', categories);
   // 先读完所有来源再写入；缺失来源或适配点变化时不留下半更新快照。
   for (const item of manifest.marketUpstream || []) {
     const relative = item.file;

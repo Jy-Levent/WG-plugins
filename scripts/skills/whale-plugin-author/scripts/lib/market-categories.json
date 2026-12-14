@@ -1,0 +1,34 @@
+{
+  "categories": {
+    "chat": "聊天与群聊",
+    "models": "模型与检索",
+    "memory": "记忆与记录",
+    "media": "语音与娱乐",
+    "automation": "自动化",
+    "utilities": "实用工具"
+  },
+  "existing": {
+    "addressing-guard": "chat",
+    "breeze-sing": "media",
+    "breezeblue-sing": "media",
+    "care-plus": "automation",
+    "codebuddy-cli-model": "models",
+    "context-notes": "memory",
+    "daily-digest": "utilities",
+    "followup-window": "chat",
+    "gengwiki": "models",
+    "gengwiki-companion": "models",
+    "group-invite-reply": "chat",
+    "model-router": "models",
+    "notes": "memory",
+    "quiet-group": "chat",
+    "ruiping": "models",
+    "smart-care": "automation",
+    "text-counter": "utilities",
+    "voice-tone": "media",
+    "wenyan-trim": "chat",
+    "whale-cross-chat-memory": "memory",
+    "whale-dsh-bridge": "models",
+    "xmding": "automation"
+  }
+}

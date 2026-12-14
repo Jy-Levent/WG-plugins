@@ -56,6 +56,20 @@ themeDocument.ui.chrome.navigation.width=55;fs.writeFileSync(themeFile,JSON.stri
 themeDocument.ui.chrome.navigation.width=84;themeDocument.ui.chrome.navigation.icons.persona='home';fs.writeFileSync(themeFile,JSON.stringify(themeDocument));run(cli,['market-check',themeProject],false);
 themeDocument.ui.chrome.navigation.icons.persona='person';themeDocument.ui.chrome.topBar.actions=['theme','theme'];fs.writeFileSync(themeFile,JSON.stringify(themeDocument));run(cli,['market-check',themeProject],false);fs.writeFileSync(themeFile,themeOriginal);
 const themeZip=path.join(temp,'theme-project.zip');run(cli,['pack',themeProject,'--out',themeZip]);run(cli,['validate',themeZip]);assert.equal(JSON.parse(run(cli,['trial',themeZip]).stdout).kind,'theme');checks++;
+const categories = JSON.parse(run(cli, ['categories']).stdout).categories;
+assert.deepEqual(categories, require('../scripts/market-categories.json').categories);
+const categoryProject = path.join(temp, 'categorized-project');
+run(cli, ['init', categoryProject, 'theme', '--category', 'memory'], false);
+run(cli, ['init', categoryProject, '4', '--category', 'unknown'], false);
+assert.equal(JSON.parse(run(cli, ['init', categoryProject, '4', '--category', 'memory']).stdout).marketCategory, 'memory');
+const categoryFile = path.join(categoryProject, 'market.json');
+const categoryMetadata = JSON.parse(fs.readFileSync(categoryFile, 'utf8'));
+assert.equal(categoryMetadata.category, 'memory');
+const categoryCheck = JSON.parse(run(cli, ['market-check', categoryProject]).stdout);
+assert.equal(categoryCheck.marketCategory, 'memory');
+assert.equal(categoryCheck.marketCategoryLabel, categories.memory);
+fs.writeFileSync(categoryFile, JSON.stringify({ ...categoryMetadata, category: 'unknown' }));
+run(cli, ['market-check', categoryProject], false);
 for(let level=1;level<=4;level++){
  const project=path.join(temp,'level-'+level);run(cli,['init',project,String(level)]);run(cli,['init',project,String(level)],false);
  const marketFile=path.join(project,'market.json'),marketConfig=JSON.parse(fs.readFileSync(marketFile,'utf8'));

@@ -61,7 +61,7 @@
 | 自动化 | `automation` | 定时任务、主动搭话、自动投递 |
 | 实用工具 | `utilities` | 文本处理、日报整理等手动工具 |
 
-投稿功能插件时，可在 `plugins/<id>/market.json` 填写一个主要用途，例如 `{"category":"memory"}`。生成器将其写入 `index-v5.json` 的 `display.category`。已有插件由市场按主要用途归类。对于没有分类的旧目录和本地插件，启动器会根据清单能力选择默认分类。
+投稿功能插件时，可在 `plugins/<id>/market.json` 填写一个主要用途，例如 `{"category":"memory"}`。生成器按作者填写的分类、[已有插件分类表](scripts/market-categories.json)、清单能力的顺序确定 `index-v5.json` 的 `display.category`。启动器用该字段显示标签和筛选。旧目录及仅本地安装的插件会根据清单能力分类。
 
 ## 5. 安全检测
 

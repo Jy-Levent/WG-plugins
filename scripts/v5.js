@@ -95,6 +95,15 @@ function gitUpdatedAt(root, relative) {
   }
 }
 
+function inferMarketCategory(provides) {
+  const hooks = Object.keys(provides ?? {});
+  if (hooks.includes('task.tick@1') || hooks.some(hook => hook.startsWith('app.'))) return 'automation';
+  if (['agent.tool@1', 'chat.generate@1', 'chat.search@1'].some(hook => hooks.includes(hook))) return 'models';
+  if (hooks.includes('chat.received@1') && hooks.includes('chat.prompt@1')) return 'memory';
+  if (hooks.some(hook => hook.startsWith('chat.'))) return 'chat';
+  return 'utilities';
+}
+
 function displayFor(root, directory, manifest) {
   const pluginId = manifest.id;
   let meta = {};
@@ -112,13 +121,14 @@ function displayFor(root, directory, manifest) {
   }
   const display = {};
   if (Object.hasOwn(meta, 'category') &&
-      (manifest.kind === 'theme' || !marketCategories.categories.includes(meta.category))) {
+      (manifest.kind === 'theme' || typeof meta.category !== 'string' ||
+        !Object.hasOwn(marketCategories.categories, meta.category))) {
     throw new Error(`plugins/${pluginId}/${DISPLAY_FILE}: category 必须是允许的功能插件分类`);
   }
   if (manifest.kind !== 'theme') {
-    const category = meta.category ??
-      (Object.hasOwn(marketCategories.existing, pluginId) ? marketCategories.existing[pluginId] : undefined);
-    if (category !== undefined) display.category = category;
+    display.category = meta.category ??
+      (Object.hasOwn(marketCategories.existing, pluginId) ? marketCategories.existing[pluginId] :
+        inferMarketCategory(manifest.provides));
   }
   const readmeName = meta.readme === undefined ? 'README.md' : meta.readme;
   if (typeof readmeName !== 'string' || !readmeName || /[/\\]/.test(readmeName)

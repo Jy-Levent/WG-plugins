@@ -1,5 +1,12 @@
 {
-  "categories": ["chat", "models", "memory", "media", "automation", "utilities"],
+  "categories": {
+    "chat": "聊天与群聊",
+    "models": "模型与检索",
+    "memory": "记忆与记录",
+    "media": "语音与娱乐",
+    "automation": "自动化",
+    "utilities": "实用工具"
+  },
   "existing": {
     "addressing-guard": "chat",
     "breeze-sing": "media",

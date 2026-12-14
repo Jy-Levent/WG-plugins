@@ -1,5 +1,5 @@
 {
-  "version": "1.3.1",
+  "version": "1.4.0",
   "stickerHost": {
     "commit": "fd9c723a0601e4061a39b5e1a10f1380130c5074",
     "repo": "https://github.com/Muzi0336/whale_girl",
@@ -17,7 +17,7 @@
     "copiedAt": "2026-12-13",
     "commitNote": "同步固定宿主提交的注册表、清单校验与受限 Wasm 实现；作者文档按当前市场规则维护。"
   },
-  "marketCommit": "3e15991691372e0bce43f5428a42d71ebae9b835179b2bc3ade148f48261c03a",
+  "marketCommit": "d009ef6c6a96b4441ce29351e452f5f6e2ce65f2548c48c521319e9a7a0de5ce",
   "upstream": [
     {
       "source": "scripts/plugin-cli.js",
@@ -65,8 +65,12 @@
   "hostEpoch": 1,
   "marketUpstream": [
     {
+      "file": "scripts/market-categories.json",
+      "sha256": "d63a3c7dcb919830583dd4a8424aea98d3f11e893ba16f903bef4ad8a53ca43f"
+    },
+    {
       "file": "validate.py",
-      "sha256": "f5a247bffae792e0bbfd531dc6a0efcce63d703a15ecf37a46788fe9e7513454"
+      "sha256": "ef9b5b0584c20227172e79c08445129014c5fc8f658844cd5f899303e26765cb"
     },
     {
       "file": "protocol.json",
@@ -74,7 +78,7 @@
     },
     {
       "file": "docs/submission.md",
-      "sha256": "6fd3c4aa7a3bb90248d4aae72d3b3581917699ebf069c3c2b2b2d0022150f749"
+      "sha256": "58a1ce439b008060b7ea9c05d1cb408cd30a379658a9319a25c408fe1d6b7dae"
     },
     {
       "file": "security/README.md",
@@ -86,7 +90,7 @@
     },
     {
       "file": ".github/workflows/index.yml",
-      "sha256": "39a7bf6dc594ce21f79236617448dca36c084a073f5cb98aaab9b282f8de8eae"
+      "sha256": "c247949a9d2ecb9a00bc79062c40e4833679a0edc6783a8010c86a2396bef1d1"
     },
     {
       "file": ".github/workflows/validate.yml",
@@ -95,7 +99,7 @@
   ],
   "contentHashes": {
     "LICENSE": "7859fd3e0031dae28e146820427050c1976843048b4f43c7cb6ee0b241c8791c",
-    "SKILL.md": "671d1d2fbb91ef3dff8f28286c6b5b01c26e9b5bd3c30851f4178378517b33c5",
+    "SKILL.md": "40ce39016615d5d419fb46ab3ceec1b9ad989b9a42af766b6cdf7c28e7d40e95",
     "agents/openai.yaml": "6cf153fcd28699185f7124c9ccb90bc24d6c470d4c39a23865d29070e67afb12",
     "assets/templates/1/README.md": "00451dc54de6f51e9ed46a91809d5b2772cda3966143bb450c408bcd304194b4",
     "assets/templates/1/build-c.js": "41baeef07bb0f52dca1c8dba44dc4f5e5dc10598285de12fca9aff507c9e4b96",
@@ -153,27 +157,28 @@
     "references/agent-tools.md": "aa8eadb6124352e506b6afc3edb7ce69e8d89d15c253538fda593680bb28447d",
     "references/authoring.md": "b587c9d1dc2d7f068fcea946afcd56c6d2dec99d4357e6d261cb9b32e03c1cd7",
     "references/host-capabilities.md": "b6fdcfc5207b5798870f328a48d2820410ae0f1299f5bedf3a058a3be69d30db",
-    "references/market.md": "60fea922c8e82f2226910a5caf395caa6b06a5f7a74006bd2b6981bcd6d21da4",
+    "references/market.md": "ad298547b5f047288a480d263e32af98a0b18aae03f6a45d7465851999829c4e",
     "references/node-plugins.md": "b698c36038fc091f34d6b5425b346879b0cf699485eb4e6b3c68564461d2b7fd",
     "references/plugin-parity.md": "edd69fba1147d145bd3097ea16406a947fc2b1b758f384f4490c0aa1046d6f19",
     "references/protocol.md": "616848b742da0ccb1fb7ac75237c6b02db4a1f25cf850e3972164a1c8869f979",
     "references/sticker-packs.md": "a51571b3cc647746be6079ab7ab9871fcdb6110e51ce95eb6a3f28688e8203ee",
     "references/submission.md": "2d96fa7a191d16b6c5666e76096be016a9dd524aa80f8818038f7dac86df53db",
-    "references/workflow.md": "d5321430f031dd66312020d271f7ad02fb682174ec4ee961b9babdf321633cfc",
-    "scripts/author.js": "8fb2d241ac27ef765a35765fde93fcf487aefa60905fa04b1897b69139dc48e1",
+    "references/workflow.md": "701f3f9d2e819767a3800faac606f4b4945696643d41f857bf5407a2c2e16237",
+    "scripts/author.js": "4c9a027cf0dc30163ded020a1aa474a18e4f3383b2fe64038c460ea5ffe06d8b",
     "scripts/install.py": "d8b408536ac0b52f537185fc5a36e7ccf76416240654614983f130571517defd",
     "scripts/lib/adapters/stickerPackArchive.js": "14eb4346c9385a10a58f7de10d6b70180aeb72c4ef73d1aee9430708088f98e8",
     "scripts/lib/core/stickerVectors.js": "6344cd52e6656c5ee781c9eceb9da944ff38702285300751ff1b48ad9638a8fc",
     "scripts/lib/host-cli.js": "13b0e4559719f0f8c444c73350551248fd3c0e135d0daf19141432a9f6ca02bc",
-    "scripts/lib/market-validate.py": "f5a247bffae792e0bbfd531dc6a0efcce63d703a15ecf37a46788fe9e7513454",
+    "scripts/lib/market-categories.json": "d63a3c7dcb919830583dd4a8424aea98d3f11e893ba16f903bef4ad8a53ca43f",
+    "scripts/lib/market-validate.py": "ef9b5b0584c20227172e79c08445129014c5fc8f658844cd5f899303e26765cb",
     "scripts/lib/pluginProtocol.js": "c724d56a96b320d406183df8eb8913803e46081b9e36704bd5ea76ee0e879341",
     "scripts/lib/pluginProtocolRegistry.json": "39d776b4ba283b6b45f3e275b2d17fc97e98979c0f4a5942a6aacc41dcc939df",
     "scripts/lib/protocol.json": "bdb1a6f428d7dec55d5c3600a9d5128ceb3d1f9447bab41ace0948df59fd493e",
     "scripts/lib/unifiedWasm.js": "310efc7c79f9a477835494126dde17ac29e61c44b9ab950c9b484fd53a4a4a4c",
-    "scripts/market-check.py": "10b0b7312d3c566460f9d816cfaaa198dca415bd27d5380a28021cae6843ab08",
+    "scripts/market-check.py": "ee99887638ed7d0978a686823dfcf2fceb1c183cb1de4fd25ba8d66612ccb4ba",
     "scripts/select-level.js": "06b35331b99c60e5ad597a09f290c109eaed925feabb8c4d9e8041c96a7a9fa1",
     "scripts/stickers.js": "2bdec0812d6aa85ede72d30f302c47524bc508b5cc4dc62759011e4fffd221b1",
-    "scripts/verify-sources.js": "03847a43fd6d82383ee2df21093541d47a58cc8899229ef8288ac0426847bd48",
+    "scripts/verify-sources.js": "f9864cea5285b7343bd17f530686a37de960610753559b126366cbc43857daf3",
     "verification.json": "59d7fa0e2da9f95af6954474a3db911d45e1644eee0850655fc53c4891af131c"
   },
   "maintenancePathReason": "Trusted gate allows scripts/ maintenance paths, not a new top-level skills/ directory; no gate changes."

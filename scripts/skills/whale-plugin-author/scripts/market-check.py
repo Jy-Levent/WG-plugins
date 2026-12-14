@@ -29,5 +29,9 @@ if is_theme:
                     v.check(relative in assets and 0 < file.stat().st_size <= limit, 'invalid/unreferenced theme asset: '+relative)
     v.check(packed == assets, 'declared theme assets must exactly match package files')
 elif m['level'] in (1,2,3): v.check_wasm(entry, m['level'], 'plugin.wasm', bool(m.get('compat')))
-v._display(directory.parent.parent, directory, m)
-print(json.dumps({'ok':True,'scope':'local manifest/entry; not official CI or approval','executed':False}))
+display = v._display(directory.parent.parent, directory, m)
+result = {'ok': True, 'scope': 'local manifest, entry and market metadata', 'executed': False}
+if 'category' in display:
+    result['marketCategory'] = display['category']
+    result['marketCategoryLabel'] = v.MARKET_CATEGORIES['categories'][display['category']]
+print(json.dumps(result))

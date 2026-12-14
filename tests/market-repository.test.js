@@ -52,9 +52,12 @@ test('existing plugins get a valid display category without altering their manif
   for (const entry of entries) {
     const id = entry.manifest.id;
     const category = marketCategories.existing[id];
-    if (!category) continue;
-    assert.ok(marketCategories.categories.includes(category), category);
-    assert.equal(entry.display.category, category, id);
+    if (entry.manifest.kind === 'theme') {
+      assert.equal(entry.display.category, undefined, id);
+      continue;
+    }
+    assert.ok(Object.hasOwn(marketCategories.categories, entry.display.category), id);
+    if (category) assert.equal(entry.display.category, category, id);
     assert.equal(entry.manifest.category, undefined, id);
     const previous = published.get(id);
     if (previous && previous.manifest.version === entry.manifest.version) {

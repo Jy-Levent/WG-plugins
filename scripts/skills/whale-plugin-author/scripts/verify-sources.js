@@ -12,5 +12,6 @@ if(process.argv[2]){
  const bundledMarketValidator=fs.readFileSync(path.join(root,'scripts/lib/market-validate.py'),'utf8').replace(/\r\n/g,'\n');
  const owningMarketValidator=fs.readFileSync(path.join(market,'validate.py'),'utf8').replace(/\r\n/g,'\n');
  assert.equal(crypto.createHash('sha256').update(bundledMarketValidator).digest('hex'),crypto.createHash('sha256').update(owningMarketValidator).digest('hex'),'bundled market validator drift; explicitly refresh skill');
+ assert.deepEqual(require('./lib/market-categories.json'),require(path.join(market,'scripts/market-categories.json')),'market category drift; explicitly refresh skill');
  console.log('owning market protocol/validator match');
 }

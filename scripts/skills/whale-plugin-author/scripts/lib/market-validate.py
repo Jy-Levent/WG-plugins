@@ -39,6 +39,11 @@ NATIVE_HOOKS = (*MESSAGE_HOOKS, 'chat.search', 'chat.search_result', 'app.start'
 # whale-plugin/1 (index-v5) constants. Authority for levels/capabilities/schemas is protocol.json.
 V5_INDEX = 'index-v5.json'
 V5_DISPLAY = 'market.json'
+# 独立作者工具把同一份分类表放在校验器旁边。
+MARKET_CATEGORY_FILE = ROOT / 'scripts' / 'market-categories.json'
+if not MARKET_CATEGORY_FILE.is_file():
+    MARKET_CATEGORY_FILE = ROOT / 'market-categories.json'
+MARKET_CATEGORIES = json.loads(MARKET_CATEGORY_FILE.read_text(encoding='utf-8'))
 V5_INDEX_LIMIT = 256 * 1024
 V5_PROTOCOL = 'protocol.json'
 README_LIMIT = 64 * 1024
@@ -1270,6 +1275,18 @@ def _local_image_refs(readme_text):
     return local
 
 
+def _infer_market_category(provides):
+    if 'task.tick@1' in provides or any(hook.startswith('app.') for hook in provides):
+        return 'automation'
+    if any(hook in provides for hook in ('agent.tool@1', 'chat.generate@1', 'chat.search@1')):
+        return 'models'
+    if 'chat.received@1' in provides and 'chat.prompt@1' in provides:
+        return 'memory'
+    if any(hook.startswith('chat.') for hook in provides):
+        return 'chat'
+    return 'utilities'
+
+
 def _display(root, plugin_dir, manifest):
     """Build the expected display metadata; the index must match this except updatedAt.
 
@@ -1284,9 +1301,17 @@ def _display(root, plugin_dir, manifest):
         raw = meta_file.read_bytes()
         check(len(raw) <= DISPLAY_LIMIT, f'plugins/{plugin_id}/{V5_DISPLAY}: exceeds size limit')
         meta = strict_loads(raw, f'plugins/{plugin_id}/{V5_DISPLAY}')
-        check(isinstance(meta, dict) and set(meta) <= {'readme', 'images', 'donation'},
+        check(isinstance(meta, dict) and set(meta) <= {'readme', 'images', 'donation', 'category'},
               f'plugins/{plugin_id}/{V5_DISPLAY}: unknown field')
     display = {}
+    is_theme = manifest.get('kind') == 'theme'
+    if 'category' in meta:
+        check(not is_theme and isinstance(meta['category'], str) and
+              meta['category'] in MARKET_CATEGORIES['categories'],
+              f'plugins/{plugin_id}/{V5_DISPLAY}: invalid plugin category')
+    if not is_theme:
+        display['category'] = (meta.get('category') or MARKET_CATEGORIES['existing'].get(plugin_id) or
+                               _infer_market_category(manifest.get('provides', {})))
     readme_name = meta.get('readme', 'README.md')
     check(isinstance(readme_name, str) and readme_name, 'readme must be a file name')
     check('/' not in readme_name and '\\' not in readme_name and '..' not in readme_name,
@@ -1397,8 +1422,11 @@ def check_v5_entry(root, entry, registry, seen, legacy_ids, report):
     expected_display = _display(root, plugin_dir, manifest)
     actual_display = dict(entry['display'])
     updated_at = actual_display.pop('updatedAt', None)
+    # 已发布的旧目录可能还没有分类，等 CI 重建后会补齐。
+    if 'category' not in actual_display:
+        expected_display.pop('category', None)
     check(actual_display == expected_display,
-          f'{where}.{plugin_id}.display: does not match README/images metadata')
+          f'{where}.{plugin_id}.display: does not match market metadata')
     if updated_at is not None:
         check(isinstance(updated_at, str) and ISO_TIME.fullmatch(updated_at) is not None,
               f'{where}.{plugin_id}.display.updatedAt: must be an ISO-8601 timestamp')

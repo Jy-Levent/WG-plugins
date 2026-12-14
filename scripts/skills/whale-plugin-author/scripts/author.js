@@ -4,9 +4,16 @@ const fs = require('node:fs'), path = require('node:path'), crypto = require('no
 const {spawnSync} = require('node:child_process');
 const core = require('./lib/host-cli');
 const registry = require('./lib/pluginProtocolRegistry.json');
+const { categories } = require('./lib/market-categories.json');
 const ROOT = path.resolve(__dirname,'..');
 function check(c,m) { if (!c) throw new Error(m); }
-function run(file,args) { const r=spawnSync(file,args,{stdio:'inherit'}); check(!r.error && r.status===0, `${file} failed: ${r.error?.message || r.status}`); }
+function marketCheck(directory) {
+ const python = process.env.PYTHON || 'python';
+ const result = spawnSync(python, [path.join(__dirname, 'market-check.py'), directory],
+  { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+ check(!result.error && result.status === 0, `market-check failed: ${result.error?.message ?? result.status}`);
+ return { ...JSON.parse(result.stdout), officialReview: false };
+}
 
 function inspectThemeEntries(entries, directoryId = null) {
  const manifest=JSON.parse(entries['plugin.json'].toString('utf8'));
@@ -34,7 +41,11 @@ function inspectTheme(directory) {
 
 function main([cmd,target,...args]) {
  check(Number(process.versions.node.split('.')[0])>=18,'Node >=18 required');
- if(['--help','-h'].includes(cmd))return {commands:['doctor','sticker-pack <project.json>','sticker-check <id>-<version>.zip','select <requirements.json>','init <new-dir> <theme|1..4|agent-tool|agent-tool-node>','validate/test/trial <dir-or-zip>','pack <dir> --out <new.zip>','market-check <dir>']};
+ if(['--help','-h'].includes(cmd))return {commands:['doctor','sticker-pack <project.json>','sticker-check <id>-<version>.zip','select <requirements.json>','init <new-dir> <theme|1..4|agent-tool|agent-tool-node> [--category <id>]','categories','validate/test/trial <dir-or-zip>','pack <dir> --out <new.zip>','market-check <dir>']};
+ if(cmd==='categories') {
+  check(!target,'categories takes no arguments');
+  return { categories };
+ }
  if(cmd==='sticker-pack'||cmd==='sticker-check'){
   check(target&&args.length===0,cmd+' <file>');
   return require('./stickers')(cmd,path.resolve(target));
@@ -46,14 +57,26 @@ function main([cmd,target,...args]) {
  }
  if(cmd==='init') {
   const agentTool=args[0]==='agent-tool',agentToolNode=args[0]==='agent-tool-node',isTheme=args[0]==='theme',level=agentTool?2:agentToolNode?4:Number(args[0]);
-  check(args.length===1&&(isTheme||Number.isInteger(level)&&level>=1&&level<=4),'init <new-directory> <theme|1..4|agent-tool|agent-tool-node>');
+  const category = args[2];
+  const validTemplate = isTheme || (Number.isInteger(level) && level >= 1 && level <= 4);
+  check(validTemplate && (args.length === 1 || (args.length === 3 && args[1] === '--category')),
+   'init <new-directory> <theme|1..4|agent-tool|agent-tool-node> [--category <id>]');
+  if (category !== undefined) {
+   check(!isTheme, 'theme projects have their own market type');
+   check(Object.hasOwn(categories, category), 'unknown market category; run author.js categories');
+  }
   const dest=path.resolve(target); check(!fs.existsSync(dest),'Destination exists; refusing overwrite');
   const id=path.basename(dest); check(/^[a-z][a-z0-9-]{0,47}$/.test(id)&&!/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/.test(id),'Directory basename must be a valid plugin id');
   const template=isTheme?'theme':agentTool?'agent-tool':agentToolNode?'agent-tool-node':String(level);
   fs.cpSync(path.join(ROOT,'assets/templates',template),dest,{recursive:true,errorOnExist:true,force:false});
   const mf=path.join(dest,'plugin.json'), m=JSON.parse(fs.readFileSync(mf,'utf8'));m.id=id;m.name=id;fs.writeFileSync(mf,JSON.stringify(m,null,2)+'\n');
   if(isTheme){const f=path.join(dest,'theme.json'),t=JSON.parse(fs.readFileSync(f,'utf8'));t.id=id;fs.writeFileSync(f,JSON.stringify(t,null,2)+'\n');}
-  return {ok:true,directory:dest,...(isTheme?{kind:'theme'}:{level,...(agentTool?{kind:'agent-tool'}:agentToolNode?{kind:'agent-tool-node'}:{})}),next:isTheme?'theme.json and declared assets':level<4?'node build.js; node test.js':'node test.js'};
+  if (category !== undefined) {
+   const marketFile = path.join(dest, 'market.json');
+   const display = JSON.parse(fs.readFileSync(marketFile, 'utf8'));
+   fs.writeFileSync(marketFile, JSON.stringify({ ...display, category }, null, 2) + '\n');
+  }
+  return {ok:true,directory:dest,...(isTheme?{kind:'theme'}:{level,...(agentTool?{kind:'agent-tool'}:agentToolNode?{kind:'agent-tool-node'}:{})}),...(category?{marketCategory:category}:{}),next:isTheme?'theme.json and declared assets':level<4?'node build.js; node test.js':'node test.js'};
  }
  check(['validate','test','trial','pack','market-check'].includes(cmd),'Commands: doctor | init <new-dir> <theme|1..4|agent-tool|agent-tool-node> | validate/test/trial <dir-or-zip> | pack <dir> --out <new.zip> | market-check <dir>');
  check(target,'Missing target');
@@ -64,13 +87,13 @@ function main([cmd,target,...args]) {
  if(themeCandidate){
   const result=isDirectory?inspectTheme(path.resolve(target)):inspectThemeEntries(themeEntries);
   if(cmd==='trial')return {ok:true,id:result.manifest.id,kind:'theme',executed:false,installed:false};
-  if(cmd==='market-check'){run(process.env.PYTHON||'python',[path.join(__dirname,'market-check.py'),path.resolve(target)]);return {ok:true,officialReview:false,scope:'static theme validation; candidate HTML/JS is never executed'};}
+  if(cmd==='market-check')return marketCheck(path.resolve(target));
   if(cmd==='pack'){const out=path.resolve(args[1]);check(out.endsWith('.zip'),'Output must end with .zip');const bytes=core.packZip(Object.fromEntries(result.entries.map(({name,data})=>[name,data])));fs.writeFileSync(out,bytes,{flag:'wx'});return {ok:true,file:out,bytes:bytes.length,sha256:crypto.createHash('sha256').update(bytes).digest('hex')};}
   return {ok:true,id:result.manifest.id,kind:'theme',executed:false,assets:result.entries.length-2};
  }
  const result=core.inspect(path.resolve(target),{syntax:cmd!=='validate',projectOnly:['pack','market-check'].includes(cmd)});
  if(cmd==='trial') return core.trial(result.manifest);
- if(cmd==='market-check') {run(process.env.PYTHON||'python',[path.join(__dirname,'market-check.py'),path.resolve(target)]); return {ok:true,officialReview:false,scope:'manifest, entry and display; no version-history or isolated gate'};}
+ if(cmd==='market-check') return marketCheck(path.resolve(target));
  if(cmd==='pack') {const out=path.resolve(args[1]);check(out.endsWith('.zip'),'Output must end with .zip');const bytes=core.packZip(result.entries);fs.writeFileSync(out,bytes,{flag:'wx'});return {ok:true,file:out,bytes:bytes.length,sha256:crypto.createHash('sha256').update(bytes).digest('hex')};}
  return {ok:true,id:result.manifest.id,executed:false,syntaxChecked:cmd==='test'};
 }
