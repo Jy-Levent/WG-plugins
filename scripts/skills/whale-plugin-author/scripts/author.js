@@ -34,7 +34,11 @@ function inspectTheme(directory) {
 
 function main([cmd,target,...args]) {
  check(Number(process.versions.node.split('.')[0])>=18,'Node >=18 required');
- if(['--help','-h'].includes(cmd))return {commands:['doctor','select <requirements.json>','init <new-dir> <theme|1..4|agent-tool|agent-tool-node>','validate/test/trial <dir-or-zip>','pack <dir> --out <new.zip>','market-check <dir>']};
+ if(['--help','-h'].includes(cmd))return {commands:['doctor','sticker-pack <project.json>','sticker-check <id>-<version>.zip','select <requirements.json>','init <new-dir> <theme|1..4|agent-tool|agent-tool-node>','validate/test/trial <dir-or-zip>','pack <dir> --out <new.zip>','market-check <dir>']};
+ if(cmd==='sticker-pack'||cmd==='sticker-check'){
+  check(target&&args.length===0,cmd+' <file>');
+  return require('./stickers')(cmd,path.resolve(target));
+ }
  if(cmd==='select') {check(target&&args.length===0,'select <requirements.json>');return require('./select-level').select(JSON.parse(fs.readFileSync(target,'utf8')));}
  if(cmd==='doctor') {
   const tools={}; for(const name of ['node','python','clang','wasm-ld']) {const r=spawnSync(name,['--version'],{encoding:'utf8'});tools[name]=!r.error&&r.status===0;}

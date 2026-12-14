@@ -4,9 +4,17 @@ function select(spec){
  if(!spec||typeof spec!=='object'||Array.isArray(spec))throw new Error('Requirement object required');
  const allowed=['kind','providers','calls','systemNeeds','unsupportedNeeds','optional'];
  for(const key of Object.keys(spec))if(!allowed.includes(key))throw new Error('Unknown requirement key: '+key);
+ if(spec.kind==='sticker-pack'){
+  if (spec.optional || ['providers','calls','systemNeeds','unsupportedNeeds'].some(k =>
+    spec[k] !== undefined && (!Array.isArray(spec[k]) || spec[k].length))) {
+   throw new Error('Sticker packs contain only images, meanings and vectors. Evaluate plugin behavior separately.');
+  }
+  return {kind:'sticker-pack',format:'whale-sticker-pack/1',level:null,fullSystemPermissions:false,
+   required:{providers:[],calls:[],systemNeeds:[]},needsSourceInvestigation:false};
+ }
  if(spec.kind==='theme'){const providers=spec.providers??[],calls=spec.calls??[],system=spec.systemNeeds??[];if(!Array.isArray(providers)||!Array.isArray(calls)||!Array.isArray(system)||providers.length||calls.length||system.length)throw new Error('Theme is an independent data/UI package and cannot declare plugin capabilities');return {kind:'theme',level:null,required:{providers:[],calls:[],systemNeeds:[]},needsSourceInvestigation:false};}
  const floor={'integer-tool':1,'text-tool':2,'agent-tool':2,'agent-tool-node':4,chat:3}[spec.kind];
- if(floor===undefined)throw new Error('kind must be integer-tool/text-tool/agent-tool/agent-tool-node/chat; clarify intent first');
+ if(floor===undefined)throw new Error('kind must be sticker-pack/theme/integer-tool/text-tool/agent-tool/agent-tool-node/chat; clarify intent first');
  const providers=spec.providers??(spec.kind==='agent-tool'||spec.kind==='agent-tool-node'?['agent.tool@1']:floor<3?['tool.run@1']:[]),calls=spec.calls??[],system=spec.systemNeeds??[],missing=spec.unsupportedNeeds??[];
  for(const [name,list] of Object.entries({providers,calls,system,missing}))if(!Array.isArray(list)||list.some(x=>typeof x!=='string'))throw new Error(name+' must be string array');
  if(system.some(x=>!['network','files','process'].includes(x)))throw new Error('Unknown system need; use unsupportedNeeds for a public-contract gap');

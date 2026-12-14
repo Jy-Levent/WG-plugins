@@ -40,9 +40,13 @@ python <skill-installer>/scripts/install-skill-from-github.py --repo Muzi0336/WG
 > 从 Muzi0336/WG-plugins 的 scripts/skills/whale-plugin-author 安装鲸鲸插件作者 skill。先解析 main 的完整提交并记录，优先用内置 skill-installer；不覆盖已有版本，不安装或启用插件。安装后检查文件与引用，告诉我何时可调用。
 
 使用提示词：
-> 使用 $whale-plugin-author 为我制作【需求】。先拆分必要和可选功能，优先 0–3 级，只有必要能力缺口才用 4 级；4 级仍不足时先定向调查并报告，不改宿主。交付源码、构建、测试、ZIP、权限和未验证项，不安装、不真实发送、不投稿。
+> 使用 $whale-plugin-author 为我制作【需求】。先拆分必要和可选功能，优先独立主题或 1–3 级插件，只有必要能力缺口才用 4 级；4 级仍不足时先定向调查并报告，不改宿主。交付源码、构建、测试、ZIP、权限和未验证项，不安装、不真实发送、不投稿。
 
-## 实际市场流程（固定来源见 source.json）
+## 纯数据表情包
+
+见[表情包制作和投稿](sticker-packs.md)。使用 `submit-sticker-pack.js` 自检，只提交固定版本 ZIP，市场生成 `index-stickers.json`。表情包不参加可执行插件的隔离运行或签署流程。
+
+## 插件与主题市场流程（固定来源见 source.json）
 
 1. 独立完成插件与行为测试。准备 plugins/<id>/ 下清单、入口、源码、README、可选 market.json/图片。
 2. 本地 skill market-check 只是预检。如需完整仓库投稿自检，可在**市场仓库**运行 `node scripts/submit.js plugins/<id>`；会打包、在临时副本生成目录并执行 Python 校验，不执行插件、不提交。不要先重复打同版本包。

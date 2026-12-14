@@ -6,7 +6,7 @@
 
 ## AI 插件作者 Skill
 
-[whale-plugin-author](scripts/skills/whale-plugin-author/SKILL.md) 提供独立的 1–4 级插件及独立主题模板、源码构建、校验与打包工具。优先最低充分等级，4 级公开能力仍不足才定向调查宿主源码；制作不自动安装、启用或投稿。
+[whale-plugin-author](scripts/skills/whale-plugin-author/SKILL.md) 提供独立的 1–4 级插件及独立主题模板、源码构建、校验与打包工具。1.3.0 起可直接从原图和逐图标注[离线制作表情资源包](scripts/skills/whale-plugin-author/references/sticker-packs.md)，自动生成本地语义向量。优先最低充分等级，4 级公开能力仍不足才定向调查宿主源码；制作不自动安装、启用或投稿。
 
 **分享链接：** [GitHub · whale-plugin-author](https://github.com/Muzi0336/WG-plugins/tree/main/scripts/skills/whale-plugin-author)。
 
@@ -85,6 +85,8 @@ python validate.py                            # 校验工作区已有目录；�
 合并后由 `.github/workflows/index.yml` 运行 `scripts/build-index.js` 生成 `index-v5.json`，`validate-market` 用 `validate.py` 校验目录与包，`market-security` 按 `security/` 的规则做检测并产出报告与 attestation。
 
 ### 纯数据表情包
+
+启动器中可选择「表情包 → 制作分享」。用编码 AI 时，可以说「使用 $whale-plugin-author 为这些图片生成表情资源包，核对配字和适用场景，只在本地打包和校验，不上传」。拿到 ZIP 后再按下方流程投稿。
 
 `whale-sticker-pack/1` 是一份固定版本 ZIP，直接放在 `sticker-packs/<id>-<version>.zip`。ZIP 根目录仅含 `manifest.json`、`semantics.json`、`vectors.json` 和清单声明的图片，标准 store 或 deflate，禁止脚本、链接、重复路径、重复 JSON 键及额外文件。市场投稿必须包含完整合法的语义与向量。
 

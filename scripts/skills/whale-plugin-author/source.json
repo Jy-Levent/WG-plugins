@@ -1,5 +1,14 @@
 {
-  "version": "1.1.2",
+  "version": "1.3.0",
+  "stickerHost": {
+    "commit": "fd9c723a0601e4061a39b5e1a10f1380130c5074",
+    "repo": "https://github.com/Muzi0336/whale_girl",
+    "files": [
+      "src/adapters/stickerPackArchive.js",
+      "src/core/stickerVectors.js"
+    ],
+    "format": "whale-sticker-pack/1"
+  },
   "host": {
     "repo": "https://github.com/Muzi0336/whale_girl",
     "commit": "be7d0646c4e21e9e861594ad880be6294fa6db65",
@@ -8,7 +17,7 @@
     "copiedAt": "2026-12-13",
     "commitNote": "同步固定宿主提交的注册表、清单校验与受限 Wasm 实现；作者文档按当前市场规则维护。"
   },
-  "marketCommit": "7be862f85f97f276ec8f9be451fd836e43707558283a89eb284dc5933c7c2be1",
+  "marketCommit": "0dae54653f4c1c8d4235464c8d2fb04a9c3731b1f7ae75e2ba56b62592e70c55",
   "upstream": [
     {
       "source": "scripts/plugin-cli.js",
@@ -57,7 +66,7 @@
   "marketUpstream": [
     {
       "file": "validate.py",
-      "sha256": "d1405fe1de8183209d89dee9ae407550df6da0384b9903005360ceffd7e58ddb"
+      "sha256": "f5a247bffae792e0bbfd531dc6a0efcce63d703a15ecf37a46788fe9e7513454"
     },
     {
       "file": "protocol.json",
@@ -65,11 +74,11 @@
     },
     {
       "file": "docs/submission.md",
-      "sha256": "f8e6869053951fe6034b60f2ba976563fe40bf9657a40b0c4cc2b765a1265048"
+      "sha256": "215605071e87326de267b295cbff0d73ef2f35373f4e63a4274f5729cea1db0c"
     },
     {
       "file": "security/README.md",
-      "sha256": "f1d50883aee9abc965b84ec27a2b8dba6d35a13d08332e4bc01fc94d81456d9b"
+      "sha256": "0cd43316ebc946bb63c789720a5a754763f23d73c5a1ec1a1e2ad383e34ac13f"
     },
     {
       "file": ".github/workflows/security.yml",
@@ -77,17 +86,17 @@
     },
     {
       "file": ".github/workflows/index.yml",
-      "sha256": "e99c659555280fde54ac935a4d62fa64058351787628384aa0ea186f3f059252"
+      "sha256": "39a7bf6dc594ce21f79236617448dca36c084a073f5cb98aaab9b282f8de8eae"
     },
     {
       "file": ".github/workflows/validate.yml",
-      "sha256": "396257d8463a9365a4106676b56d508dee7032a70141ff168389383d5bf9e155"
+      "sha256": "c5b177951324cd4e124906f448969cc550859cb29720b992daf774d20db1313a"
     }
   ],
   "contentHashes": {
     "LICENSE": "7859fd3e0031dae28e146820427050c1976843048b4f43c7cb6ee0b241c8791c",
-    "SKILL.md": "64acd5bd549c6af24bedd2f890c90c03044464a1cf70a88318a6ccb406f7dcbb",
-    "agents/openai.yaml": "d4b9011e6a30222b9413afb927a268e3f7c2296890e3a46d54c5108ad7446829",
+    "SKILL.md": "9cb126001e3cdfc5b6cd28a5b2da2d261bd544b2e7f6240ccdfe8a3e8944c393",
+    "agents/openai.yaml": "6cf153fcd28699185f7124c9ccb90bc24d6c470d4c39a23865d29070e67afb12",
     "assets/templates/1/README.md": "00451dc54de6f51e9ed46a91809d5b2772cda3966143bb450c408bcd304194b4",
     "assets/templates/1/build-c.js": "41baeef07bb0f52dca1c8dba44dc4f5e5dc10598285de12fca9aff507c9e4b96",
     "assets/templates/1/build.js": "8b5ee52b8cf465ee7ff2cf34cb656881c90071a9acc5afb7283be67c862af984",
@@ -142,26 +151,30 @@
     "protocol.json": "bdb1a6f428d7dec55d5c3600a9d5128ceb3d1f9447bab41ace0948df59fd493e",
     "references/adaptation.md": "e28bda7f0f0b33e0d239bdb05fea5b759764978c8594156c53d84954073c5df4",
     "references/agent-tools.md": "aa8eadb6124352e506b6afc3edb7ce69e8d89d15c253538fda593680bb28447d",
-    "references/authoring.md": "00e76f275d5b3084232353529dc6e6612080eeff8a7b0e32ee3cb1ace95e7dcb",
+    "references/authoring.md": "80879289fb866af393390a104c9e770480975e2c36cb7c1f0edf9126fba64d4a",
     "references/host-capabilities.md": "b6fdcfc5207b5798870f328a48d2820410ae0f1299f5bedf3a058a3be69d30db",
-    "references/market.md": "97e93b18322022ace25d75097c1dddee5c1f302f460c8b0be57e1a105497e9ae",
+    "references/market.md": "60fea922c8e82f2226910a5caf395caa6b06a5f7a74006bd2b6981bcd6d21da4",
     "references/node-plugins.md": "424a0d0602270e22cf283d28d52049b004c910440b8dd39e3dc422cebe6216e3",
     "references/plugin-parity.md": "edd69fba1147d145bd3097ea16406a947fc2b1b758f384f4490c0aa1046d6f19",
     "references/protocol.md": "616848b742da0ccb1fb7ac75237c6b02db4a1f25cf850e3972164a1c8869f979",
-    "references/submission.md": "44b83ed905da6057cfa64fe5d4894c91d0adb3ab61904dd84fa888be91073f2e",
-    "references/workflow.md": "0b1ce284c0b3c94e622e58439b83a7aca02d156b9fceda025155cf19299f27c8",
-    "scripts/author.js": "fee656c0a792146099c3038c8c2547d7cadb0ccd17debe5935b5107c835b2539",
+    "references/sticker-packs.md": "a51571b3cc647746be6079ab7ab9871fcdb6110e51ce95eb6a3f28688e8203ee",
+    "references/submission.md": "1095141a2f55daf0a201a80fb991358d5981f5f2ae011bf28cb5078c74f2982f",
+    "references/workflow.md": "d5321430f031dd66312020d271f7ad02fb682174ec4ee961b9babdf321633cfc",
+    "scripts/author.js": "8fb2d241ac27ef765a35765fde93fcf487aefa60905fa04b1897b69139dc48e1",
     "scripts/install.py": "d8b408536ac0b52f537185fc5a36e7ccf76416240654614983f130571517defd",
+    "scripts/lib/adapters/stickerPackArchive.js": "14eb4346c9385a10a58f7de10d6b70180aeb72c4ef73d1aee9430708088f98e8",
+    "scripts/lib/core/stickerVectors.js": "6344cd52e6656c5ee781c9eceb9da944ff38702285300751ff1b48ad9638a8fc",
     "scripts/lib/host-cli.js": "13b0e4559719f0f8c444c73350551248fd3c0e135d0daf19141432a9f6ca02bc",
-    "scripts/lib/market-validate.py": "d1405fe1de8183209d89dee9ae407550df6da0384b9903005360ceffd7e58ddb",
+    "scripts/lib/market-validate.py": "f5a247bffae792e0bbfd531dc6a0efcce63d703a15ecf37a46788fe9e7513454",
     "scripts/lib/pluginProtocol.js": "c724d56a96b320d406183df8eb8913803e46081b9e36704bd5ea76ee0e879341",
     "scripts/lib/pluginProtocolRegistry.json": "39d776b4ba283b6b45f3e275b2d17fc97e98979c0f4a5942a6aacc41dcc939df",
     "scripts/lib/protocol.json": "bdb1a6f428d7dec55d5c3600a9d5128ceb3d1f9447bab41ace0948df59fd493e",
     "scripts/lib/unifiedWasm.js": "310efc7c79f9a477835494126dde17ac29e61c44b9ab950c9b484fd53a4a4a4c",
     "scripts/market-check.py": "10b0b7312d3c566460f9d816cfaaa198dca415bd27d5380a28021cae6843ab08",
-    "scripts/select-level.js": "eac4b416c9f5b6d5d89379081cffcb13349c803c42318d559654ecf9bdbbeb69",
+    "scripts/select-level.js": "06b35331b99c60e5ad597a09f290c109eaed925feabb8c4d9e8041c96a7a9fa1",
+    "scripts/stickers.js": "2bdec0812d6aa85ede72d30f302c47524bc508b5cc4dc62759011e4fffd221b1",
     "scripts/verify-sources.js": "03847a43fd6d82383ee2df21093541d47a58cc8899229ef8288ac0426847bd48",
-    "verification.json": "58753994f64f8a660889b8a81b8cf49cd5ec25b17e385a1833e8d1e9da27e296"
+    "verification.json": "59d7fa0e2da9f95af6954474a3db911d45e1644eee0850655fc53c4891af131c"
   },
   "maintenancePathReason": "Trusted gate allows scripts/ maintenance paths, not a new top-level skills/ directory; no gate changes."
 }

@@ -57,6 +57,15 @@ function sync(root, hostRoot, { ref = 'HEAD', copiedAt = new Date().toISOString(
   }
   const registryItem = (manifest.upstream || []).find(row => row.file === 'scripts/lib/pluginProtocolRegistry.json');
   if (registryItem) Object.assign(registryItem, { sha256: source.sha256, commit });
+  // 表情资源包的算法可以先于宿主主分支发布，独立固定来源，不改变插件最低版本。
+  if (manifest.stickerHost) {
+    const ref = manifest.stickerHost.commit;
+    if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(ref)) throw new Error('invalid sticker host commit');
+    for (const file of ['adapters/stickerPackArchive.js', 'core/stickerVectors.js']) {
+      const content = normalize(git('show', ref + ':src/' + file));
+      writes.set('scripts/skills/whale-plugin-author/scripts/lib/' + file, content);
+    }
+  }
   const validator = normalize(fs.readFileSync(path.join(root, 'validate.py')));
   writes.set('scripts/skills/whale-plugin-author/scripts/lib/market-validate.py', validator);
   // 先读完所有来源再写入；缺失来源或适配点变化时不留下半更新快照。

@@ -2,6 +2,8 @@
 
 当前市场接收鲸鲸 4.3 的 `whale-plugin/1` 插件和主题，清单以 `protocol.json` 为准。创作从 [作者指南](authoring.md) 开始；适配现有实现先看 [适配检查](adaptation.md)。
 
+纯数据表情包按[独立投稿流程](sticker-packs.md)操作，只新增 `sticker-packs/<id>-<version>.zip`。下文的插件源码和入口规则仅适用于插件与主题。
+
 ## 准备源码和资料
 
 ```text

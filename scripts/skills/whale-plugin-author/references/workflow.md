@@ -1,5 +1,7 @@
 # 独立制作与验证
 
+表情包只需[离线制包和预检](sticker-packs.md)，跳过下列插件初始化、编译、试跑流程。
+
 以下 `<skill>` 为安装后的 skill 绝对目录；命令可在任意工作目录执行。Node ≥18，零 npm 运行时依赖。market-check 额外需要 Python ≥3.10（仅标准库；PYTHON 可指定解释器）。
 
 ```text
@@ -44,7 +46,7 @@ market-check 复用固定市场校验器，检查本地清单、入口、主题 
 
 ## 维护
 
-source.json 记录 host 固定提交与市场来源；scripts/verify-sources.js 验证随包文件摘要；维护 CI 再传市场仓库目录检查 owning protocol/validator 漂移。维护者先 fetch 宿主 main 并核对待合并 PR，再在市场仓库运行 `node scripts/sync-plugin-protocol.js <宿主绝对目录> origin/main`；脚本从固定 Git 提交读取注册表、清单校验和 Wasm 模块，忽略宿主未提交文件，更新全部发布文件的 LF 摘要。人工对照当前宿主和市场更新文档及 verification.json 后重跑同步、完整性和回归测试。宿主已删除旧 CLI/协议文档，不重建它们；source.upstream 的历史文档与 CLI 条目各自保留原 commit。不要普通制作时自动更新协议。工具包版本独立于宿主版本，不改宿主 EXE 或版本号。
+source.json 记录 host 固定提交与市场来源；scripts/verify-sources.js 验证随包文件摘要；维护 CI 再传市场仓库目录检查 owning protocol/validator 漂移。维护者先 fetch 宿主 main 并核对待合并 PR，再在市场仓库运行 `node scripts/sync-plugin-protocol.js <宿主绝对目录> origin/main`；脚本从固定 Git 提交读取注册表、清单校验和 Wasm 模块，忽略宿主未提交文件，更新全部发布文件的 LF 摘要。表情包模块单独按 `source.json` 的 `stickerHost.commit` 同步，升级算法时先核对该提交与市场格式。人工对照当前宿主和市场更新文档及 verification.json 后重跑同步、完整性和回归测试。宿主已删除旧 CLI/协议文档，不重建它们；source.upstream 的历史文档与 CLI 条目各自保留原 commit。不要普通制作时自动更新协议。工具包版本独立于宿主版本，不改宿主 EXE 或版本号。
 
 ## 可执行等级预检
 

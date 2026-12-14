@@ -2,6 +2,14 @@
 
 市场接收 `whale-sticker-pack/1` 表情包。它是纯数据 ZIP，不含可执行入口、脚本或插件清单，也不使用 `whale-plugin/1` 的等级体系。市场只把包内文件作为数据读取。
 
+## 从图片到资源包
+
+- **使用鲸鲸启动器**　在「表情包」页补齐图片含义，进入分类或多选图片，再点「制作分享」。普通的「含义导出」只包含标注。
+- **使用作者 Skill**　1.3.0 起可在独立目录放置原图和逐图标注，按[制包示例](../scripts/skills/whale-plugin-author/references/sticker-packs.md)运行 `sticker-pack` 和 `sticker-check`。工具自动计算图片指纹和本地向量。
+- **已有 ZIP**　可直接进行下方的市场自检。分享前检查原图元数据、个人标注、署名和素材授权。导出及预检均不会自动上传。
+
+安装时需要支持此协议的鲸鲸版本。启动内核并开启表情包，选择「表情包 → 导入本地ZIP」或「插件市场 → 表情包」。安装后可通过「本地匹配测试」检查适用和避用语境。
+
 ## 提交范围
 
 稿件只有一份固定版本 ZIP：
@@ -21,8 +29,6 @@ manifest.json
 semantics.json
 vectors.json
 images/001.png
-images/002.gif
-...
 ```
 
 标准 store 或 deflate 压缩均可。加密条目、符号链接、重复路径、条目间额外数据和 ZIP 注释都会被拒绝。一张图片不能重复使用同一 SHA-256。
@@ -61,7 +67,7 @@ images/002.gif
   "category": "开心",
   "description": "",
   "license": "CC0-1.0，作者原创授权公开分享",
-  "imageCount": 2,
+  "imageCount": 1,
   "vectorVersion": 1,
   "dictionaryVersion": 1,
   "files": [
@@ -140,7 +146,7 @@ images/002.gif
 }
 ```
 
-`version` 必须为整数 `1`。`values` 是稀疏对象，键为非空字符串，值必须是有限正数。省略的键表示权重为零。宿主本地导入允许旧包缺向量或向量过期并重建，市场投稿仍要求向量完整合法。
+上面的权重仅展示结构。请用启动器或作者工具按标注生成向量，勿手填示例权重。`version` 必须为整数 `1`。`values` 是稀疏对象，键为非空字符串，值必须是有限正数。省略的键表示权重为零。宿主本地导入允许旧包缺向量或向量过期并重建，市场投稿仍要求向量完整合法。
 
 ## 本地投稿检查
 
@@ -204,10 +210,10 @@ node scripts/build-index.js --check
       "category": "开心",
       "description": "",
       "license": "CC0-1.0，作者原创授权公开分享",
-      "imageCount": 2,
+      "imageCount": 1,
       "vectorVersion": 1,
       "dictionaryVersion": 1,
-      "animatedCount": 1,
+      "animatedCount": 0,
       "preview": "data:image/png;base64,...",
       "package": {
         "path": "sticker-packs/happy-whale-1.0.0.zip",

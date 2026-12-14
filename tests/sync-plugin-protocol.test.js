@@ -21,11 +21,15 @@ write(host, 'src/services/pluginProtocol.js', "module.exports = require('../../p
 write(host, 'src/services/unifiedWasm.js', "module.exports = 'committed';\n");
 write(host, 'package.json', '{"version":"4.3.0","updateEpoch":1}');
 git(host, 'add', '.'); git(host, 'commit', '-m', 'fixture');
+write(host, 'src/core/stickerVectors.js', 'vector snapshot');
+write(host, 'src/adapters/stickerPackArchive.js', 'archive snapshot');
+git(host, 'add', '.'); git(host, 'commit', '-m', 'sticker snapshot');
 const commit = git(host, 'rev-parse', 'HEAD');
+write(host, 'src/core/stickerVectors.js', 'unrelated local changes');
 // A dirty working tree must never be published under the clean commit's identity.
 write(host, 'src/services/unifiedWasm.js', 'dirty working tree');
 const prefix = 'scripts/skills/whale-plugin-author/';
-write(market, prefix + 'source.json', JSON.stringify({ host: { commit: 'historical' }, upstream: [
+write(market, prefix + 'source.json', JSON.stringify({ host: { commit: 'historical' }, stickerHost: { commit }, upstream: [
   { source: 'src/services/pluginProtocol.js', file: 'scripts/lib/pluginProtocol.js' },
   { source: 'src/services/unifiedWasm.js', file: 'scripts/lib/unifiedWasm.js' },
   { source: 'docs/removed.md', file: 'references/protocol.md', sha256: 'historical' },
@@ -42,6 +46,8 @@ sync(market, host, options);
 const read = file => fs.readFileSync(path.join(market, prefix, file), 'utf8');
 const source = JSON.parse(read('source.json'));
 assert.equal(source.host.commit, commit);
+assert.equal(read('scripts/lib/core/stickerVectors.js'), 'vector snapshot');
+assert.equal(read('scripts/lib/adapters/stickerPackArchive.js'), 'archive snapshot');
 assert.equal(source.host.copiedAt, options.copiedAt);
 assert.equal(read('scripts/lib/unifiedWasm.js'), "module.exports = 'committed';\n");
 assert.equal(read('scripts/lib/pluginProtocol.js'), "module.exports = require('../../source.json').hostVersion;\n");

@@ -16,6 +16,31 @@ for (const file of ['SKILL.md', ...fs.readdirSync(path.join(skill, 'references')
 
 function run(file,args=[],ok=true){const r=cp.spawnSync(process.execPath,[file,...args],{encoding:'utf8',cwd:temp,timeout:15000});assert.equal(r.status===0,ok,`${file} ${args.join(' ')}\n${r.stdout}\n${r.stderr}`);checks++;return r;}
 const select=require(path.join(skill,'scripts/select-level')).select;
+// The installed skill must be able to author a data-only ZIP without a host checkout.
+assert.equal(select({kind:'sticker-pack'}).level,null);
+assert.throws(()=>select({kind:'sticker-pack',calls:['stickers.send@1']}));
+const projectJson=path.join(temp,'project.json');
+const example=JSON.parse(fs.readFileSync(path.join(skill,'references/sticker-packs.md'),'utf8').match(/\x60{3}json\s+([\s\S]+?)\x60{3}/)[1]);
+const stickerFile=path.join(temp,example.images[0].file);
+fs.writeFileSync(stickerFile,Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPQzzwBAAIrAWEvhsTBAAAAAElFTkSuQmCC','base64'));
+fs.writeFileSync(projectJson,JSON.stringify(example));
+const pack=JSON.parse(run(cli,['sticker-pack',projectJson]).stdout);
+assert.equal(pack.imageCount,1);
+assert.equal(pack.format,'whale-sticker-pack/1');
+assert.equal(JSON.parse(run(cli,['sticker-check',pack.file]).stdout).sha256,pack.sha256);
+const decoded=require(path.join(skill,'scripts/lib/adapters/stickerPackArchive')).decodePack(fs.readFileSync(pack.file));
+assert.equal(decoded.rebuilt,0);
+assert.deepEqual(decoded.rows[0].metadata.visibleText,example.images[0].visibleText);
+assert.ok(Object.keys(decoded.rows[0].vector.values).length>0);
+assert.match(run(cli,['sticker-pack',projectJson],false).stderr,/EEXIST/);
+for (const [changes, error] of [
+  [{images:[{file:'../outside.png',meaning:'外部图片'}]}, /同目录/],
+  [{images:[{file:example.images[0].file}]}, /summary 或 meaning/],
+  [{calls:['stickers.send@1']}, /不支持的字段 calls/],
+]) {
+  fs.writeFileSync(projectJson,JSON.stringify({...example,...changes}));
+  assert.match(run(cli,['sticker-pack',projectJson],false).stderr,error);
+}
 assert.equal(select({kind:'theme'}).kind,'theme');assert.equal(select({kind:'theme'}).level,null);checks+=2;
 for(const [spec,level] of [[{kind:'integer-tool'},1],[{kind:'text-tool'},2],[{kind:'agent-tool'},2],[{kind:'agent-tool-node',systemNeeds:['network']},4],[{kind:'chat',providers:['chat.prompt@1']},3],[{kind:'chat',providers:['chat.pre_reply@1']},3],[{kind:'text-tool',systemNeeds:['network']},4],[{kind:'text-tool',calls:['status.read@1']},4]]){assert.equal(select(spec).level,level);checks++;}
 assert.deepEqual(select({kind:'agent-tool'}).required.providers,['agent.tool@1']);assert.throws(()=>select({kind:'agent-tool',systemNeeds:['network']}));checks+=2;

@@ -1,10 +1,14 @@
-"""Validate whale-plugin/1 and standalone persona catalogs; legacy executable catalogs are frozen.
+"""Validate whale-plugin/1, sticker packs and standalone persona catalogs.
+
+Legacy executable catalogs are frozen.
 Only reads package bytes and JSON; never executes plugin code.
 
 Stable CLI:
     python validate.py            # exit 0/1, human summary
     python validate.py --json     # machine report on stdout (for market security CI)
 """
+import base64
+import binascii
 import hashlib
 import json
 import math
@@ -79,6 +83,45 @@ ISO_TIME = re.compile(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:[+-]\d{2}:\d{2}|Z)
 V5_ENTRY_KEYS = {'manifest', 'manifestSha256', 'package', 'display'}
 V5_PACKAGE_KEYS = {'path', 'download', 'sha256', 'bytes'}
 V5_DISPLAY_KEYS = {'readme', 'images', 'updatedAt', 'donation'}
+STICKER_INDEX = 'index-stickers.json'
+STICKER_DIR = 'sticker-packs'
+STICKER_PACK_FORMAT = 'whale-sticker-pack/1'
+STICKER_CATALOG_FORMAT = 'whale-sticker-catalog/1'
+STICKER_MAX_PACKAGE = 16 * 1024 * 1024
+STICKER_MAX_UNCOMPRESSED = 32 * 1024 * 1024
+STICKER_MAX_IMAGES = 200
+STICKER_MAX_IMAGE_BYTES = 4 * 1024 * 1024
+STICKER_MAX_MANIFEST_BYTES = 128 * 1024
+STICKER_MAX_SEMANTICS_BYTES = 2 * 1024 * 1024
+STICKER_MAX_VECTORS_BYTES = 4 * 1024 * 1024
+STICKER_MAX_PREVIEW_BYTES = 32 * 1024
+STICKER_INDEX_LIMIT = 8 * 1024 * 1024
+STICKER_ID = re.compile(r'[a-z][a-z0-9-]{0,47}\Z', re.ASCII)
+STICKER_VERSION = re.compile(
+    r'(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\Z', re.ASCII)
+STICKER_PACKAGE_NAME = re.compile(
+    r'([a-z][a-z0-9-]{0,47})-'
+    r'((?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8}))\.zip\Z',
+    re.ASCII,
+)
+STICKER_IMAGE_NAME = re.compile(r'images/[A-Za-z0-9_-]{1,64}\.(?:png|jpg|gif|webp)\Z', re.ASCII)
+STICKER_SHA256 = re.compile(r'[a-f0-9]{64}\Z', re.ASCII)
+STICKER_UNSAFE_TEXT = re.compile(r'[\x00-\x1f\x7f\u2028\u2029\u202a-\u202e\u2066-\u2069]')
+STICKER_CATEGORY = re.compile(r'[^\W_](?:[\w -]){0,19}\Z', re.UNICODE)
+STICKER_MANIFEST_KEYS = {
+    'format', 'id', 'name', 'author', 'version', 'category', 'description', 'license',
+    'imageCount', 'vectorVersion', 'dictionaryVersion', 'files',
+}
+STICKER_FILE_KEYS = {'file', 'sha256'}
+STICKER_SEMANTICS_KEYS = {
+    'summary', 'meaning', 'visibleText', 'emotion', 'intent', 'tone', 'action',
+    'useWhen', 'avoidWhen', 'keywords', 'intensity', 'enabled', 'source',
+}
+STICKER_TERM_FIELDS = (
+    'visibleText', 'emotion', 'intent', 'tone', 'action', 'useWhen', 'avoidWhen', 'keywords',
+)
+STICKER_CORE_FILES = {'manifest.json', 'semantics.json', 'vectors.json'}
+STICKER_CATALOG_PACKAGE_KEYS = {'path', 'bytes', 'sha256'}
 PROVENANCE_KEYS = {'publisher', 'source'}
 SOURCE_REPOSITORY = re.compile(
     r'[A-Za-z0-9][A-Za-z0-9-]{0,38}/(?!\.{1,2}$)[A-Za-z0-9_.-]{1,100}', re.ASCII)
@@ -1389,6 +1432,371 @@ def _catalog_entries(root, name, api, legacy_ids, seen):
             raise ValueError(f'{name} entry {index}: {error}') from error
 
 
+# ---------------------------------------------------------------------------
+# Pure-data sticker packs (whale-sticker-pack/1 / index-stickers.json)
+# ---------------------------------------------------------------------------
+
+def _sticker_text(value, limit, where, required=False):
+    check(isinstance(value, str), f'{where}: must be a string')
+    check(len(value) <= limit, f'{where}: exceeds {limit} characters')
+    try:
+        value.encode('utf-8')
+    except UnicodeEncodeError as error:
+        raise ValueError(f'{where}: invalid Unicode text') from error
+    check(STICKER_UNSAFE_TEXT.search(value) is None,
+          f'{where}: control and bidirectional control characters are forbidden')
+    if required:
+        check(bool(value.strip()), f'{where}: must not be empty')
+
+
+def _sticker_check_manifest(manifest, where):
+    check(isinstance(manifest, dict) and set(manifest) == STICKER_MANIFEST_KEYS,
+          f'{where}: fields are missing or unknown')
+    check(manifest['format'] == STICKER_PACK_FORMAT, f'{where}.format: unsupported format')
+    check(isinstance(manifest['id'], str) and STICKER_ID.fullmatch(manifest['id']) is not None,
+          f'{where}.id: invalid id')
+    _sticker_text(manifest['name'], 64, f'{where}.name', required=True)
+    _sticker_text(manifest['author'], 64, f'{where}.author', required=True)
+    check(isinstance(manifest['version'], str)
+          and STICKER_VERSION.fullmatch(manifest['version']) is not None,
+          f'{where}.version: must be three numeric parts with no leading zero')
+    _sticker_text(manifest['category'], 20, f'{where}.category', required=True)
+    category = manifest['category']
+    check(category == category.strip() and STICKER_CATEGORY.fullmatch(category) is not None,
+          f'{where}.category: must be a safe classification without markup or paths')
+    _sticker_text(manifest['description'], 500, f'{where}.description')
+    _sticker_text(manifest['license'], 200, f'{where}.license', required=True)
+    image_count = manifest['imageCount']
+    check(type(image_count) is int and 1 <= image_count <= STICKER_MAX_IMAGES,
+          f'{where}.imageCount: must be an integer from 1 to {STICKER_MAX_IMAGES}')
+    check(type(manifest['vectorVersion']) is int and manifest['vectorVersion'] == 1,
+          f'{where}.vectorVersion: must be 1')
+    check(type(manifest['dictionaryVersion']) is int and manifest['dictionaryVersion'] == 1,
+          f'{where}.dictionaryVersion: must be 1')
+    files = manifest['files']
+    check(isinstance(files, list) and len(files) == image_count,
+          f'{where}.files: item count must equal imageCount')
+    names = set()
+    hashes = set()
+    for index, entry in enumerate(files):
+        label = f'{where}.files[{index}]'
+        check(isinstance(entry, dict) and set(entry) == STICKER_FILE_KEYS,
+              f'{label}: invalid fields')
+        name, digest = entry['file'], entry['sha256']
+        check(isinstance(name, str) and STICKER_IMAGE_NAME.fullmatch(name) is not None,
+              f'{label}.file: invalid image path or extension')
+        check(isinstance(digest, str) and STICKER_SHA256.fullmatch(digest) is not None,
+              f'{label}.sha256: must be a lowercase SHA-256')
+        check(name not in names, f'{label}.file: duplicate image path')
+        check(digest not in hashes, f'{label}.sha256: image SHA-256 values must be unique')
+        names.add(name)
+        hashes.add(digest)
+    return hashes
+
+
+def _sticker_check_semantics(semantics, hashes, where):
+    check(isinstance(semantics, dict) and set(semantics) == hashes,
+          f'{where}: must contain exactly one object for every manifest image')
+    for digest in sorted(hashes):
+        label = f'{where}[{digest}]'
+        metadata = semantics[digest]
+        check(isinstance(metadata, dict) and set(metadata) <= STICKER_SEMANTICS_KEYS,
+              f'{label}: invalid metadata or unknown field')
+        check(metadata.get('source') == 'pack', f'{label}.source: must be "pack"')
+        if 'summary' in metadata:
+            _sticker_text(metadata['summary'], 240, f'{label}.summary')
+        if 'meaning' in metadata:
+            _sticker_text(metadata['meaning'], 480, f'{label}.meaning')
+        summary = metadata.get('summary') if isinstance(metadata.get('summary'), str) else ''
+        meaning = metadata.get('meaning') if isinstance(metadata.get('meaning'), str) else ''
+        check(bool(summary.strip() or meaning.strip()),
+              f'{label}: summary or meaning must not be empty')
+        for field in STICKER_TERM_FIELDS:
+            if field not in metadata:
+                continue
+            values = metadata[field]
+            check(isinstance(values, list) and len(values) <= 16,
+                  f'{label}.{field}: must be an array of at most 16 strings')
+            for index, value in enumerate(values):
+                _sticker_text(value, 56, f'{label}.{field}[{index}]', required=True)
+        if 'intensity' in metadata:
+            intensity = metadata['intensity']
+            check(type(intensity) is int and 1 <= intensity <= 5,
+                  f'{label}.intensity: must be an integer from 1 to 5')
+        if 'enabled' in metadata:
+            check(type(metadata['enabled']) is bool, f'{label}.enabled: must be a boolean')
+
+
+def _sticker_check_vectors(vectors, hashes, where):
+    check(isinstance(vectors, dict) and set(vectors) == hashes,
+          f'{where}: market submissions must contain one vector for every image')
+    for digest in sorted(hashes):
+        label = f'{where}[{digest}]'
+        vector = vectors[digest]
+        check(isinstance(vector, dict) and set(vector) == {'version', 'values'},
+              f'{label}: must contain only version and values')
+        check(type(vector['version']) is int and vector['version'] == 1,
+              f'{label}.version: must be 1')
+        values = vector['values']
+        check(isinstance(values, dict), f'{label}.values: must be an object')
+        for key, value in values.items():
+            check(isinstance(key, str) and bool(key), f'{label}.values: vector key must not be empty')
+            check(type(value) in (int, float) and math.isfinite(value) and value > 0,
+                  f'{label}.values.{key}: must be a finite positive number')
+
+
+def _sticker_check_zip_layout(raw, infos, where):
+    check(len(raw) >= 22 and raw[-22:-18] == b'PK\x05\x06',
+          f'{where}: standard ZIP EOCD is required')
+    eocd = len(raw) - 22
+    u16 = lambda offset: int.from_bytes(raw[offset:offset + 2], 'little')
+    u32 = lambda offset: int.from_bytes(raw[offset:offset + 4], 'little')
+    check(u16(eocd + 4) == 0 and u16(eocd + 6) == 0 and u16(eocd + 8) == u16(eocd + 10),
+          f'{where}: split archives and inconsistent entry counts are forbidden')
+    check(u16(eocd + 10) == len(infos), f'{where}: central directory entry count differs')
+    check(u16(eocd + 20) == 0, f'{where}: ZIP comments are not allowed')
+    central_start = u32(eocd + 16)
+    central_size = u32(eocd + 12)
+    check(central_start + central_size == eocd, f'{where}: central directory boundary is invalid')
+    ranges = []
+    for info in infos:
+        offset = info.header_offset
+        check(offset + 30 <= central_start and raw[offset:offset + 4] == b'PK\x03\x04',
+              f'{where}: invalid local ZIP header')
+        flags = u16(offset + 6)
+        method = u16(offset + 8)
+        check(flags == info.flag_bits and method == info.compress_type,
+              f'{where}: local ZIP header differs from central directory')
+        check((flags & ~0x80E) == 0, f'{where}: unsupported ZIP flags')
+        check(method in (0, 8), f'{where}: only stored and deflated ZIP entries are allowed')
+        local_name_len = u16(offset + 26)
+        local_extra_len = u16(offset + 28)
+        data_start = offset + 30 + local_name_len + local_extra_len
+        check(data_start <= central_start, f'{where}: local ZIP header is truncated')
+        check(info.filename.isascii(), f'{where}: ZIP entry names must be ASCII')
+        expected_name = info.filename.encode('ascii', 'strict')
+        check(raw[offset + 30:offset + 30 + local_name_len] == expected_name,
+              f'{where}: local ZIP filename differs from central directory')
+        if not flags & 0x8:
+            check(u32(offset + 14) == info.CRC
+                  and u32(offset + 18) == info.compress_size
+                  and u32(offset + 22) == info.file_size,
+                  f'{where}: local ZIP sizes differ from central directory')
+        data_end = data_start + info.compress_size
+        check(data_end <= central_start, f'{where}: compressed ZIP entry exceeds its boundary')
+        entry_end = data_end
+        if flags & 0x8:
+            has_signature = data_end + 4 <= central_start and raw[data_end:data_end + 4] == b'PK\x07\x08'
+            descriptor = data_end + (4 if has_signature else 0)
+            check(descriptor + 12 <= central_start, f'{where}: ZIP data descriptor is truncated')
+            check(u32(descriptor) == info.CRC
+                  and u32(descriptor + 4) == info.compress_size
+                  and u32(descriptor + 8) == info.file_size,
+                  f'{where}: ZIP data descriptor differs from central directory')
+            entry_end = descriptor + 12
+        ranges.append((offset, entry_end))
+    ranges.sort()
+    check(bool(ranges) and ranges[0][0] == 0, f'{where}: data before the first ZIP entry is forbidden')
+    for index in range(1, len(ranges)):
+        check(ranges[index][0] == ranges[index - 1][1],
+              f'{where}: ZIP entries must be contiguous and must not overlap')
+    check(ranges[-1][1] == central_start, f'{where}: bytes between entries and directory are forbidden')
+
+
+def _sticker_read_package(root, name, where):
+    match = STICKER_PACKAGE_NAME.fullmatch(name)
+    check(match is not None, f'{where}: invalid package filename')
+    path_value = _safe_source_file(root, Path(STICKER_DIR) / name)
+    if path_value is None:
+        raise ValueError(f'{where}: missing or linked {STICKER_DIR}/{name}')
+    check(0 < path_value.stat().st_size <= STICKER_MAX_PACKAGE,
+          f'{where}: package must be within 16 MiB')
+    raw = path_value.read_bytes()
+    check(0 < len(raw) <= STICKER_MAX_PACKAGE, f'{where}: package must be within 16 MiB')
+    try:
+        package = ZipFile(BytesIO(raw))
+    except BadZipFile as error:
+        raise ValueError(f'{where}: invalid ZIP ({error})') from error
+    with package:
+        infos = package.infolist()
+        names = [info.filename for info in infos]
+        check(len(names) == len(set(names)), f'{where}: duplicate ZIP entries are forbidden')
+        check(STICKER_CORE_FILES <= set(names), f'{where}: missing manifest.json, semantics.json or vectors.json')
+        check(len(infos) <= STICKER_MAX_IMAGES + 3, f'{where}: too many files in package')
+        total = 0
+        for info in infos:
+            _zip_info(info, info.filename, where)
+            check(info.compress_type in (0, 8),
+                  f'{where}: only stored and deflated ZIP entries are allowed')
+            check(not info.is_dir(), f'{where}: directories are not allowed in the ZIP')
+            total += info.file_size
+        check(total <= STICKER_MAX_UNCOMPRESSED, f'{where}: uncompressed total exceeds 32 MiB')
+        _sticker_check_zip_layout(raw, infos, where)
+        try:
+            check(package.testzip() is None, f'{where}: ZIP CRC mismatch')
+        except (BadZipFile, RuntimeError) as error:
+            raise ValueError(f'{where}: invalid ZIP ({error})') from error
+
+        def read_entry(entry_name, limit):
+            info = package.getinfo(entry_name)
+            check(info.file_size <= limit, f'{where}/{entry_name}: exceeds size limit')
+            data = package.read(info)
+            check(len(data) == info.file_size, f'{where}/{entry_name}: decompressed length mismatch')
+            return data
+
+        manifest_bytes = read_entry('manifest.json', STICKER_MAX_MANIFEST_BYTES)
+        manifest = strict_loads(manifest_bytes, f'{where}/manifest.json')
+        hashes = _sticker_check_manifest(manifest, f'{where}/manifest.json')
+        semantics = strict_loads(
+            read_entry('semantics.json', STICKER_MAX_SEMANTICS_BYTES),
+            f'{where}/semantics.json',
+        )
+        _sticker_check_semantics(semantics, hashes, f'{where}/semantics.json')
+        vectors = strict_loads(
+            read_entry('vectors.json', STICKER_MAX_VECTORS_BYTES),
+            f'{where}/vectors.json',
+        )
+        _sticker_check_vectors(vectors, hashes, f'{where}/vectors.json')
+
+        expected = STICKER_CORE_FILES | {entry['file'] for entry in manifest['files']}
+        check(set(names) == expected,
+              f'{where}: ZIP may contain only manifest.json, semantics.json, vectors.json and declared images')
+        images = {}
+        for entry in manifest['files']:
+            data = read_entry(entry['file'], STICKER_MAX_IMAGE_BYTES)
+            check(0 < len(data) <= STICKER_MAX_IMAGE_BYTES,
+                  f'{where}/{entry["file"]}: image must be between 1 byte and 4 MiB')
+            check(sha256(data) == entry['sha256'],
+                  f'{where}/{entry["file"]}: SHA-256 differs from manifest')
+            images[entry['file']] = data
+    check(manifest['id'] == match.group(1) and manifest['version'] == match.group(2),
+          f'{where}: filename must match manifest id/version')
+    return {
+        'manifest': manifest,
+        'images': images,
+        'bytes': len(raw),
+        'sha256': sha256(raw),
+    }
+
+
+def _sticker_catalog_item(package):
+    manifest = package['manifest']
+    item = {key: value for key, value in manifest.items() if key != 'files'}
+    item['animatedCount'] = sum(entry['file'].endswith('.gif') for entry in manifest['files'])
+    for entry in manifest['files']:
+        if not entry['file'].endswith('.png'):
+            continue
+        image = package['images'][entry['file']]
+        if len(image) <= STICKER_MAX_PREVIEW_BYTES:
+            item['preview'] = 'data:image/png;base64,' + base64.b64encode(image).decode('ascii')
+            break
+    item['package'] = {
+        'path': f"{STICKER_DIR}/{manifest['id']}-{manifest['version']}.zip",
+        'bytes': package['bytes'],
+        'sha256': package['sha256'],
+    }
+    return item
+
+
+def _sticker_source_entries(root):
+    directory = root / STICKER_DIR
+    if not directory.exists():
+        return {}
+    mode = directory.lstat().st_mode
+    check(stat.S_ISDIR(mode) and not stat.S_ISLNK(mode), f'{STICKER_DIR}/ must be a real directory')
+    latest = {}
+    authors = {}
+    for package_file in sorted(directory.iterdir()):
+        mode = package_file.lstat().st_mode
+        check(stat.S_ISREG(mode) and not stat.S_ISLNK(mode),
+              f'{STICKER_DIR}/{package_file.name}: only fixed-version ZIP files are allowed')
+        where = f'{STICKER_DIR}/{package_file.name}'
+        package = _sticker_read_package(root, package_file.name, where)
+        manifest = package['manifest']
+        package_id = manifest['id']
+        if package_id in authors:
+            check(authors[package_id] == manifest['author'],
+                  f'{where}: versions of one id must keep the same author')
+        else:
+            authors[package_id] = manifest['author']
+        current = latest.get(package_id)
+        version = tuple(int(part) for part in manifest['version'].split('.'))
+        if current is None or version > current[0]:
+            latest[package_id] = (version, _sticker_catalog_item(package))
+    return {package_id: value[1] for package_id, value in sorted(latest.items())}
+
+
+def check_sticker_catalog(root, report):
+    expected = _sticker_source_entries(root)
+    path = root / STICKER_INDEX
+    if path.is_symlink():
+        raise ValueError(f'{STICKER_INDEX}: symlink is forbidden')
+    if not path.is_file():
+        check(not expected, f'{STICKER_INDEX}: missing generated catalog for sticker packs')
+        return 0
+    raw = path.read_bytes()
+    check(len(raw) <= STICKER_INDEX_LIMIT, f'{STICKER_INDEX}: exceeds 8 MiB')
+    catalog = strict_loads(raw, STICKER_INDEX)
+    check(isinstance(catalog, dict) and set(catalog) == {'format', 'items'},
+          f'{STICKER_INDEX}: must contain only format and items')
+    check(catalog['format'] == STICKER_CATALOG_FORMAT,
+          f'{STICKER_INDEX}: unsupported format')
+    check(isinstance(catalog['items'], list), f'{STICKER_INDEX}: items must be an array')
+    seen = set()
+    for index, item in enumerate(catalog['items']):
+        label = f'{STICKER_INDEX}.items[{index}]'
+        check(isinstance(item, dict), f'{label}: must be an object')
+        package_id = item.get('id')
+        check(isinstance(package_id, str) and STICKER_ID.fullmatch(package_id) is not None,
+              f'{label}.id: invalid id')
+        check(package_id not in seen, f'{STICKER_INDEX}: duplicate id {package_id}')
+        seen.add(package_id)
+        package = item.get('package')
+        check(isinstance(package, dict) and set(package) == STICKER_CATALOG_PACKAGE_KEYS,
+              f'{label}.package: invalid fields')
+        version = item.get('version')
+        check(isinstance(version, str) and STICKER_VERSION.fullmatch(version) is not None,
+              f'{label}.version: invalid version')
+        expected_path = f'{STICKER_DIR}/{package_id}-{version}.zip'
+        check(package.get('path') == expected_path,
+              f'{label}.package.path: must be {expected_path}')
+        check(type(package.get('bytes')) is int and 0 < package['bytes'] <= STICKER_MAX_PACKAGE,
+              f'{label}.package.bytes: invalid byte size')
+        check(isinstance(package.get('sha256'), str)
+              and STICKER_SHA256.fullmatch(package['sha256']) is not None,
+              f'{label}.package.sha256: invalid SHA-256')
+        if 'preview' in item:
+            preview = item['preview']
+            check(isinstance(preview, str) and preview.startswith('data:image/png;base64,'),
+                  f'{label}.preview: must be a PNG data URL')
+            try:
+                decoded = base64.b64decode(preview.split(',', 1)[1], validate=True)
+            except (ValueError, binascii.Error) as error:
+                raise ValueError(f'{label}.preview: invalid base64') from error
+            check(0 < len(decoded) <= STICKER_MAX_PREVIEW_BYTES,
+                  f'{label}.preview: image exceeds 32 KiB')
+        check(package_id in expected, f'{label}: package is missing from {STICKER_DIR}/')
+        check(item == expected[package_id],
+              f'{label}: catalog item does not match generated package data')
+        report_entry = {
+            'catalog': STICKER_INDEX,
+            'kind': 'sticker-pack',
+            'id': package_id,
+            'version': version,
+            'author': item['author'],
+            'imageCount': item['imageCount'],
+            'animatedCount': item['animatedCount'],
+            'package': expected_path,
+            'sha256': package['sha256'],
+            'packageBytes': package['bytes'],
+        }
+        if report is not None:
+            report.append(report_entry)
+    missing = sorted(set(expected) - seen)
+    check(not missing, f'{STICKER_INDEX}: missing entries for {", ".join(missing)}')
+    return len(catalog['items'])
+
+
 def _v5_source_entries(root, registry):
     """Source dirs that should be present in index-v5 (a missing ZIP means draft)."""
     expected = {}
@@ -1466,11 +1874,13 @@ def check_v5_catalog(root, registry, seen, legacy_ids, report):
 
 
 def validate(root=ROOT, report=None):
-    """Validate legacy catalogs and (when present) index-v5. Returns entry count."""
+    """Validate legacy, whale-plugin/1 and sticker-pack catalogs. Returns entry count."""
     seen = set()
     legacy_ids = set()
+    stickers = []
     if report is not None:
         report.setdefault('entries', [])
+        report['stickers'] = stickers
         report['legacy'] = 0
     # 旧目录保持原样供已发布客户端使用，不再进入当前生成与校验链。
     if (root / 'index-personas.json').exists():
@@ -1479,18 +1889,23 @@ def validate(root=ROOT, report=None):
             report['legacy'] = len(seen)
     if (root / V5_INDEX).exists():
         check_v5_catalog(root, protocol(root), seen, legacy_ids, report)
-    return len(seen)
+    sticker_count = check_sticker_catalog(root, stickers)
+    return len(seen) + sticker_count
 
 
 def report(root=ROOT):
     """Machine report consumed by the market security CI."""
-    output = {'ok': True, 'errors': [], 'entries': [], 'legacy': 0}
+    output = {'ok': True, 'errors': [], 'entries': [], 'stickers': [], 'legacy': 0}
     try:
         validate(root, output)
     except Exception as error:  # noqa: BLE001 - report every static failure, never crash CI parser
         output['ok'] = False
         output['errors'].append({'path': None, 'code': 'validation_error', 'message': str(error)})
-    output['counts'] = {'legacy': output.get('legacy', 0), 'v5': len(output['entries'])}
+    output['counts'] = {
+        'legacy': output.get('legacy', 0),
+        'v5': len(output['entries']),
+        'stickers': len(output['stickers']),
+    }
     return output
 
 

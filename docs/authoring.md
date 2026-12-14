@@ -2,6 +2,8 @@
 
 本文面向鲸鲸 4.5 插件市场。先确定用户要完成的行为，再选择等级、扩展点和授权。当前协议的事实源是市场根目录的 `protocol.json`：使用 `registry.levels`、`registry.providers`、`registry.calls` 和 `registry.schemas`，不要凭相近名称猜接口。
 
+分享图片、逐图含义和向量时，走[纯数据表情包流程](sticker-packs.md)。用 `whale-sticker-pack/1` 打包，无需插件入口或等级。下文适用于功能插件和主题。
+
 ## 选择入口与等级
 
 | 需求 | 等级 | 入口与运行时 | 授权边界 |
