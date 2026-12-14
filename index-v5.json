@@ -71,6 +71,7 @@
       "bytes": 16361
     },
     "display": {
+      "category": "chat",
       "readme": {
         "path": "plugins/addressing-guard/README.md",
         "sha256": "68f3670acf3f11a63f2a511b7d94271f5880983b8b8d1563c0b90136a0971bee",
@@ -181,6 +182,7 @@
       "bytes": 42151
     },
     "display": {
+      "category": "media",
       "readme": {
         "path": "plugins/breeze-sing/README.md",
         "sha256": "7e4cba8a4809c9499955d3795e494c9986895c5427076696e9f8a248c9cf2866",
@@ -410,6 +412,7 @@
       "bytes": 77716
     },
     "display": {
+      "category": "media",
       "readme": {
         "path": "plugins/breezeblue-sing/README.md",
         "sha256": "8841759555def0a5339b9daa9756a1aff8c9dca54f1f4eae6dfe7b0d5cf2873e",
@@ -532,6 +535,7 @@
       "bytes": 30856
     },
     "display": {
+      "category": "automation",
       "readme": {
         "path": "plugins/care-plus/README.md",
         "sha256": "65212eba2328c3746af43d934e0fe2e8b9be1308523b1a511a604d18ec0ff2ee",
@@ -650,6 +654,7 @@
       "bytes": 26616
     },
     "display": {
+      "category": "models",
       "readme": {
         "path": "plugins/codebuddy-cli-model/README.md",
         "sha256": "2b369ce7feff025d54a5888a1b802f7a9ebf798eb2683e2a8cc85240ec1e8bed",
@@ -700,6 +705,7 @@
       "bytes": 14085
     },
     "display": {
+      "category": "memory",
       "readme": {
         "path": "plugins/context-notes/README.md",
         "sha256": "ac13d77c4e20f4623dd8dea086f0ae4aa97689bbfad2f2709bbfed079009e652",
@@ -737,6 +743,7 @@
       "bytes": 1235
     },
     "display": {
+      "category": "utilities",
       "readme": {
         "path": "plugins/daily-digest/README.md",
         "sha256": "73ac87cc141e55f5a683be1604c32de6faeaf591e23f7ce84bdfa4ce6a15c4e1",
@@ -780,6 +787,7 @@
       "bytes": 7556
     },
     "display": {
+      "category": "chat",
       "readme": {
         "path": "plugins/followup-window/README.md",
         "sha256": "0c42306ef48be8351cff5365224759e00936e75c9b7b24f8671dbe847db24607",
@@ -881,6 +889,7 @@
       "bytes": 10712
     },
     "display": {
+      "category": "models",
       "readme": {
         "path": "plugins/gengwiki/README.md",
         "sha256": "feea6dca40f1d20a3429da6aa3c791ace2b61de0ee4ed7f812cd9973ea14918a",
@@ -1036,6 +1045,7 @@
       "bytes": 19244
     },
     "display": {
+      "category": "models",
       "readme": {
         "path": "plugins/gengwiki-companion/README.md",
         "sha256": "65f18eb752e9c0744337725d5a0250f93534f4c769a45f72e88cdda3381c3ebb",
@@ -1096,6 +1106,7 @@
       "bytes": 4295
     },
     "display": {
+      "category": "chat",
       "readme": {
         "path": "plugins/group-invite-reply/README.md",
         "sha256": "d9677dfad07886d7732c191e7f9b00d55cb5c7116b9bcd0290dfbc120feb1175",
@@ -1488,6 +1499,7 @@
       "bytes": 49780
     },
     "display": {
+      "category": "models",
       "readme": {
         "path": "plugins/model-router/README.md",
         "sha256": "b05aaf3cd0c7137de3bdc1aaeaf1a286deb13f93c090882c6b77637b67e7a46d",
@@ -1572,6 +1584,7 @@
       "bytes": 30756
     },
     "display": {
+      "category": "memory",
       "readme": {
         "path": "plugins/notes/README.md",
         "sha256": "a609be9765496608ff2ea9161ba7ec4b4b19b0bcf0e178302cd763881f30c1fc",
@@ -1775,6 +1788,7 @@
       "bytes": 6251375
     },
     "display": {
+      "category": "automation",
       "readme": {
         "path": "plugins/orange-album-market/README.md",
         "sha256": "cc901e3ff50997fbeac0e5413e5e9b743ff9254bceb24f4534fa1486a6d9e985",
@@ -1824,6 +1838,7 @@
       "bytes": 3523
     },
     "display": {
+      "category": "chat",
       "readme": {
         "path": "plugins/quiet-group/README.md",
         "sha256": "00bb5ca5e89f6d75f8264eef9fdb924ce618a6413e6f8bb019acf6cdc6e1e687",
@@ -1976,6 +1991,7 @@
       "bytes": 40608
     },
     "display": {
+      "category": "models",
       "readme": {
         "path": "plugins/ruiping/README.md",
         "sha256": "ba1f267da02e379dda55e7baed09ecfe40cb9b1201ab188193c773548e95c6ec",
@@ -2120,6 +2136,7 @@
       "bytes": 38029
     },
     "display": {
+      "category": "automation",
       "readme": {
         "path": "plugins/smart-care/README.md",
         "sha256": "837f4780ff4c21ac22c2045858cf852e4ec93c5d163bad611a3a0958d2b9e125",
@@ -2157,6 +2174,7 @@
       "bytes": 705
     },
     "display": {
+      "category": "utilities",
       "readme": {
         "path": "plugins/text-counter/README.md",
         "sha256": "f6865b497f0e95fc52620481721d3d8fa54b200c974ef34d1b0ca4eb444f7c37",
@@ -2240,6 +2258,7 @@
       "bytes": 18717
     },
     "display": {
+      "category": "media",
       "readme": {
         "path": "plugins/voice-tone/README.md",
         "sha256": "02b77bc951a8c3306dc1919d59697e974822f7324290616d48b5db600398252b",
@@ -2333,6 +2352,7 @@
       "bytes": 17789
     },
     "display": {
+      "category": "chat",
       "readme": {
         "path": "plugins/wenyan-trim/README.md",
         "sha256": "768b83eae72c96fb3d4fb5dc5f61115052b8e7f8915684c80db5132070b8123e",
@@ -2423,6 +2443,7 @@
       "bytes": 23119
     },
     "display": {
+      "category": "memory",
       "readme": {
         "path": "plugins/whale-cross-chat-memory/README.md",
         "sha256": "486515bf670c2a1b0663611d04c066caf5f072754db9efdcf4612411eac0d0bd",
@@ -2502,6 +2523,7 @@
       "bytes": 9394
     },
     "display": {
+      "category": "models",
       "readme": {
         "path": "plugins/whale-dsh-bridge/README.md",
         "sha256": "5729b9b1f54cd459416a714eb1e6853645bb31e35a71a0d1f50195d844646bfe",
@@ -2589,6 +2611,7 @@
       "bytes": 12129
     },
     "display": {
+      "category": "automation",
       "readme": {
         "path": "plugins/xmding/README.md",
         "sha256": "65acceec24f64e7d6a33d198d4711dec4dc327f41141dd320d07451c840771a5",
