@@ -8,6 +8,7 @@ import hmac
 import json
 import os
 from pathlib import Path
+import shutil
 import sys
 import tempfile
 import unittest
@@ -51,6 +52,35 @@ def make_package(directory, plugin_id='sample', version='1.0.0', extra=None, ent
         package.writestr(entry, source)
         if extra:
             package.writestr(extra, b'never executed')
+    return file, manifest
+
+
+def make_sticker_pack(directory, package_id='sample-pack', version='1.0.0',
+                      author='Alice', image=b'image-bytes'):
+    (directory / 'sticker-packs').mkdir(parents=True, exist_ok=True)
+    digest = hashlib.sha256(image).hexdigest()
+    manifest = {
+        'format': 'whale-sticker-pack/1',
+        'id': package_id,
+        'name': 'Sample pack',
+        'author': author,
+        'version': version,
+        'category': '开心',
+        'description': '',
+        'license': 'CC0-1.0',
+        'imageCount': 1,
+        'vectorVersion': 1,
+        'dictionaryVersion': 1,
+        'files': [{'file': 'images/001.png', 'sha256': digest}],
+    }
+    semantics = {digest: {'summary': '开心', 'source': 'pack'}}
+    vectors = {digest: {'version': 1, 'values': {'emotion:开心': 1}}}
+    file = directory / 'sticker-packs' / f'{package_id}-{version}.zip'
+    with ZipFile(file, 'w') as package:
+        package.writestr('manifest.json', json.dumps(manifest, ensure_ascii=False))
+        package.writestr('semantics.json', json.dumps(semantics, ensure_ascii=False))
+        package.writestr('vectors.json', json.dumps(vectors, ensure_ascii=False))
+        package.writestr('images/001.png', image)
     return file, manifest
 
 
@@ -140,6 +170,24 @@ class GateTests(unittest.TestCase):
         with self.assertRaisesRegex(gate.GateError, 'cannot be deleted'):
             gate.classify([('packages/a-1.0.0.zip', 'removed')])
 
+    def test_sticker_submission_scope_is_separate_and_published_zip_is_never_deleted(self):
+        self.assertEqual(
+            gate.classify([('sticker-packs/sample-pack-1.2.3.zip', 'added')]),
+            'sticker-submission',
+        )
+        with self.assertRaisesRegex(gate.GateError, 'separate pull requests'):
+            gate.classify([
+                ('sticker-packs/sample-pack-1.2.3.zip', 'added'),
+                ('packages/a-1.0.0.zip', 'added'),
+            ])
+        with self.assertRaisesRegex(gate.GateError, 'cannot be deleted'):
+            gate.classify([('sticker-packs/sample-pack-1.2.3.zip', 'removed')])
+        with self.assertRaisesRegex(gate.GateError, 'separate pull requests'):
+            gate.classify([
+                ('sticker-packs/sample-pack-1.2.3.zip', 'added'),
+                ('README.md', 'modified'),
+            ])
+
     def test_maintenance_change_has_no_plugin_scope(self):
         self.assertEqual(gate.classify([('security/gate.py', 'added')]), 'maintenance')
         self.assertEqual(gate.classify([('security/gate.py', 'added'),
@@ -213,6 +261,33 @@ class GateTests(unittest.TestCase):
                 (root / 'packages/kept-1.0.0.zip').unlink()
                 with self.assertRaisesRegex(gate.GateError, 'still referenced'):
                     gate.immutable([], base, root)
+
+    def test_sticker_updates_keep_author_increase_version_and_preserve_every_old_byte(self):
+        with _tmp() as directory:
+            base = Path(directory) / 'base'
+            root = Path(directory) / 'candidate'
+            old, _ = make_sticker_pack(base, version='1.0.0', author='Alice')
+            (root / 'sticker-packs').mkdir(parents=True)
+            shutil.copy2(old, root / 'sticker-packs' / old.name)
+            new, _ = make_sticker_pack(root, version='2.0.0', author='Alice')
+            gate.sticker_immutable([{'package': 'sticker-packs/' + new.name}], base, root)
+
+            changed, _ = make_sticker_pack(root, version='3.0.0', author='Bob')
+            with self.assertRaisesRegex(gate.GateError, 'author must stay'):
+                gate.sticker_immutable([{'package': 'sticker-packs/' + new.name}], base, root)
+            changed.unlink()
+
+            rollback, _ = make_sticker_pack(root, version='0.9.0', author='Alice')
+            with self.assertRaisesRegex(gate.GateError, 'higher version'):
+                gate.sticker_immutable([], base, root)
+            rollback.unlink()
+
+            (root / 'sticker-packs' / old.name).write_bytes(b'changed')
+            with self.assertRaisesRegex(gate.GateError, 'cannot be changed'):
+                gate.sticker_immutable([], base, root)
+            (root / 'sticker-packs' / old.name).unlink()
+            with self.assertRaisesRegex(gate.GateError, 'cannot be deleted'):
+                gate.sticker_immutable([], base, root)
 
     def test_package_bytes_hash_size_and_entries_are_checked(self):
         with _tmp() as directory:
@@ -736,6 +811,43 @@ class V5DerivationTests(unittest.TestCase):
         self.assertIn(('index', True), calls, 'protocol must exist before index derivation runs')
 
 
+class StickerDerivationTests(unittest.TestCase):
+    def test_sticker_gate_derives_catalog_from_trusted_base_and_reports_pure_data(self):
+        policy_bytes = (gate.TRUSTED / 'protocol.json').read_bytes()
+        with _tmp() as work:
+            fixtures = work / 'fixtures'
+            base = fixtures / 'base'
+            candidate = fixtures / 'candidate'
+            old, _ = make_sticker_pack(base, version='1.0.0', author='Alice')
+            (candidate / 'sticker-packs').mkdir(parents=True)
+            shutil.copy2(old, candidate / 'sticker-packs' / old.name)
+            make_sticker_pack(candidate, version='2.0.0', author='Alice')
+            changed = work / 'changed.json'
+            changed.write_text(json.dumps([
+                {'filename': 'sticker-packs/sample-pack-2.0.0.zip', 'status': 'added'},
+            ]), encoding='utf-8')
+
+            def snapshot(_repo, ref, target, limits=None):
+                source = base if ref == 'b' * 40 else candidate
+                shutil.copytree(source, target, dirs_exist_ok=True)
+
+            argv = ['gate.py', '--repo', 'o/r', '--ref', 'a' * 40,
+                    '--base', 'b' * 40, '--changed-files', str(changed),
+                    '--output', str(work / 'out')]
+            with patch.object(gate, 'snapshot', side_effect=snapshot), \
+                 patch.object(gate, 'fetch', return_value=policy_bytes), \
+                 patch.object(sys, 'argv', argv):
+                self.assertEqual(gate.main(), 0)
+            result = json.loads((work / 'out/security-report.json').read_text(encoding='utf-8'))
+            self.assertEqual(result['mode'], 'sticker-submission')
+            self.assertEqual(result['status'], 'passed')
+            self.assertEqual(result['entries'], [])
+            self.assertEqual(len(result['stickers']), 1)
+            self.assertEqual(result['stickers'][0]['version'], '2.0.0')
+            self.assertNotIn('subjects', result, 'pure data packs are not plugin attestation subjects')
+            self.assertTrue((work / 'out').is_dir())
+
+
 class SnapshotTests(unittest.TestCase):
     def test_snapshot_uses_protocol_limits_for_manifest_size(self):
         import audit
@@ -771,6 +883,19 @@ class SnapshotTests(unittest.TestCase):
         self.assertIn('plugins/sample/market.json', written)
         self.assertIn('plugins/sample/preview.png', written)
         self.assertNotIn('index-v5.json', written, 'candidate index-v5 must never be trusted or downloaded')
+
+    def test_snapshot_downloads_sticker_zip_but_never_candidate_sticker_catalog(self):
+        import audit
+        tree = {'tree': [
+            {'path': 'sticker-packs/sample-pack-1.2.3.zip', 'type': 'blob', 'mode': '100644', 'size': 2},
+            {'path': 'index-stickers.json', 'type': 'blob', 'mode': '100644', 'size': 2},
+        ]}
+        with _tmp() as target, patch.object(audit, 'api', return_value=tree), \
+                patch.object(audit, 'fetch', return_value=b'{}'):
+            gate.snapshot('o/r', 'a' * 40, target)
+            written = sorted(str(path.relative_to(target)).replace('\\', '/')
+                             for path in target.rglob('*') if path.is_file())
+        self.assertEqual(written, ['sticker-packs/sample-pack-1.2.3.zip'])
 
 
 class WorkflowShapeTests(unittest.TestCase):

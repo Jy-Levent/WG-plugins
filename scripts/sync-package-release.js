@@ -2,7 +2,7 @@
 
 const { execFileSync } = require('node:child_process');
 const path = require('node:path');
-const { collect } = require('./build-index');
+const { collect, STICKER_INDEX } = require('./build-index');
 
 const repository = 'Muzi0336/WG-plugins';
 const tag = 'plugin-packages';
@@ -48,7 +48,9 @@ function missingPackageFiles(catalog, assets) {
 
 function main() {
   const root = path.resolve(__dirname, '..');
-  const catalog = Object.values(collect(root)).flat();
+  const catalog = Object.entries(collect(root))
+    .filter(([name]) => name !== STICKER_INDEX)
+    .flatMap(([, entries]) => entries);
   if (catalog.length === 0) {
     console.log('目录没有可发布的安装包；跳过下载统计 Release。');
     return;

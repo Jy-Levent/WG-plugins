@@ -129,6 +129,29 @@ test('validate workflow checks protocol against its host source commit', () => {
   assert.match(workflow, /host_registry != registry/);
 });
 
+test('表情包文档与工作流保留可信 base、旧冻结目录和首次未追踪目录处理', () => {
+  const guide = read('docs/sticker-packs.md');
+  for (const token of [
+    'whale-sticker-pack/1', 'whale-sticker-catalog/1', 'submit-sticker-pack.js',
+    'node scripts/build-index.js --root', 'python validate.py --root',
+    '0.0.0', '999999999.0.1', 'source": "pack"', 'index-stickers.json',
+  ]) assert.ok(guide.includes(token), token);
+
+  const validate = read('.github/workflows/validate.yml');
+  assert.match(validate, /index\.json index-v2\.json index-v3\.json index-v4\.json/);
+  assert.match(validate, /cmp -s "trusted\/\$path" "candidate\/\$path"/);
+  assert.match(validate, /sticker-packs/);
+  assert.match(validate, /index-stickers\.json/);
+
+  const index = read('.github/workflows/index.yml');
+  assert.match(index, /git add -- discussion-issues\.json index\*\.json/);
+  assert.match(index, /git diff --cached --quiet/);
+  assert.match(index, /sticker-packs\/\*\*/);
+
+  const selftest = read('.github/workflows/security-selftest.yml');
+  assert.match(selftest, /tests\/sticker-packs\.test\.js/);
+});
+
 test('1-4 级接口矩阵没有孤立 provider，主题独立于等级', () => {
   const levels = registry.levels;
   assert.deepEqual(Object.keys(levels).sort(), ['1', '2', '3', '4']);

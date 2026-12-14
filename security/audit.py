@@ -73,16 +73,23 @@ def snapshot(repo, commit, target, limits=None):
     for item in tree['tree']:
         name = item['path']
         manifest = re.fullmatch(r'plugins/[a-z][a-z0-9-]{0,47}/plugin\.json', name)
+        sticker_package = re.fullmatch(
+            r'sticker-packs/[a-z][a-z0-9-]{0,47}-'
+            r'(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.zip',
+            name,
+            re.ASCII,
+        )
         # v5 display 由可信 build-index 从 README/market.json/图片派生，这些也必须作为
         # 数据进入快照，否则派生出空 display 或漏图，静态门禁会看起来通过却没校验。
         display = re.fullmatch(
             r'plugins/[a-z][a-z0-9-]{0,47}/(?:README\.md|GUIDE\.md|market\.json|[\w.-]+\.(?:png|jpe?g|gif|webp))',
             name, re.IGNORECASE)
-        if name not in CATALOG_NAMES and not name.startswith(('packages/', 'provenance/')) and not manifest and not display:
+        if (name not in CATALOG_NAMES and not name.startswith(('packages/', 'provenance/'))
+                and not sticker_package and not manifest and not display):
             continue
         safe_path(name)
         check(item['type'] == 'blob' and item['mode'] == '100644', 'market data must be ordinary files')
-        if name.startswith('packages/'):
+        if name.startswith(('packages/', 'sticker-packs/')):
             limit = max_package
         elif manifest:
             limit = max_manifest

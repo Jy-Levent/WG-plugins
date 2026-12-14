@@ -1,6 +1,6 @@
 # 鲸鲸插件市场
 
-本仓库维护鲸鲸启动器的插件目录与安装包：人设包走 `index-personas.json`，`whale-plugin/1` 插件走 `index-v5.json`。目录条目、下载地址和 SHA-256 由 CI 从 `plugins/` 与 `packages/` 生成，投稿只提交源码和固定版本的 ZIP。
+本仓库维护鲸鲸启动器的插件目录与安装包：人设包走 `index-personas.json`，`whale-plugin/1` 插件走 `index-v5.json`，纯数据表情包走 `index-stickers.json`。目录条目、下载地址和 SHA-256 由 CI 从 `plugins/`、`packages/` 与 `sticker-packs/` 生成，投稿只提交源码及固定版本 ZIP，或一份纯数据表情包 ZIP。
 
 当前插件市场仓库：[Muzi0336/WG-plugins](https://github.com/Muzi0336/WG-plugins)。当前插件、人设包下载、投稿和作者工具获取均使用此仓库；冻结的旧协议目录、已发布 ZIP、provenance 和历史验收基线保留原始记录。
 
@@ -30,13 +30,15 @@ npx skills@1.10.1 add Muzi0336/WG-plugins --skill whale-plugin-author --agent co
 | ------------------------------------------------------------------ | ------------------------------------------------------- |
 | `index-personas.json`                                              | 人设包（`plugin.json` + `persona.json`，纯数据，不执行代码）           |
 | `index-v5.json`                                                    | `whale-plugin/1` 插件目录，包含独立主题与 1–4 级可执行插件              |
+| `index-stickers.json`                                              | `whale-sticker-pack/1` 纯数据表情包目录                             |
 | `packages/<id>-<version>.zip`                                      | 安装包，按版本不可覆盖                                             |
+| `sticker-packs/<id>-<version>.zip`                                 | 纯数据表情包，按版本不可覆盖                                          |
 | `plugins/<id>/`                                                    | 作者源码与展示资料（`plugin.json`、入口、README、可选 `market.json` 与图片） |
 | `protocol.json`                                                    | 宿主注册表副本，`_source` 记录来源仓库、提交与 sha256                     |
 | `validate.py`                                                      | 目录与安装包的静态校验器，`index-v5.json` 也在校验范围内                    |
 | `security/`                                                        | 分级检测、隔离运行与溯源工具                                          |
 
-`index-v5.json` 由 `scripts/build-index.js` 从 `plugins/` 和 `packages/` 生成，任何人都不手改目录文件。创作、适配和投稿分别见 [作者指南](docs/authoring.md)、[适配检查](docs/adaptation.md) 和 [投稿指南](docs/submission.md)。
+`index-v5.json` 由 `scripts/build-index.js` 从 `plugins/` 和 `packages/` 生成，`index-stickers.json` 从 `sticker-packs/` 生成，任何人都不手改目录文件。创作、适配和投稿分别见 [作者指南](docs/authoring.md)、[适配检查](docs/adaptation.md) 和 [投稿指南](docs/submission.md)；表情包协议、字段和本地检查见 [纯数据表情包指南](docs/sticker-packs.md)。
 
 ## 2. whale-plugin/1：插件等级与独立主题
 
@@ -82,9 +84,22 @@ python validate.py                            # 校验工作区已有目录；�
 
 合并后由 `.github/workflows/index.yml` 运行 `scripts/build-index.js` 生成 `index-v5.json`，`validate-market` 用 `validate.py` 校验目录与包，`market-security` 按 `security/` 的规则做检测并产出报告与 attestation。
 
+### 纯数据表情包
+
+`whale-sticker-pack/1` 是一份固定版本 ZIP，直接放在 `sticker-packs/<id>-<version>.zip`。ZIP 根目录仅含 `manifest.json`、`semantics.json`、`vectors.json` 和清单声明的图片，标准 store 或 deflate，禁止脚本、链接、重复路径、重复 JSON 键及额外文件。市场投稿必须包含完整合法的语义与向量。
+
+作者使用一次命令完成包校验、临时目录生成和市场集成校验；全部通过后才把 ZIP 放入 `sticker-packs/`：
+
+```bash
+node scripts/submit-sticker-pack.js /path/to/<id>-<version>.zip
+```
+
+该命令不联网、不提交、不推送，不修改 `index-stickers.json`。合并后 `main` 的目录工作流按每个 ID 的最高三段版本生成 `index-stickers.json`，旧版本 ZIP 保留用于不可变检查。完整字段、大小限制、语义/向量格式和临时副本验证命令见 [纯数据表情包投稿指南](docs/sticker-packs.md)。
+
 ## 4. 市场规则
 
 - 同一 ID 更新必须提高 `version`、保持作者一致；已发布的同版本 ZIP 不可覆盖，撤回只移除目录条目。
+- 纯数据表情包同样按 ID 保持作者一致并提高三段版本。已发布 `sticker-packs/<id>-<version>.zip` 不可改写或删除；目录按 ID 选择最高版本，旧 ZIP 保留追溯。
 - 展示元数据 `plugins/<id>/market.json` 只接受 `readme`、`images`、`donation`；`readme` 默认 `README.md`（≤64 KiB），`images` 最多 8 张（PNG/JPG/GIF，单张 ≤2 MiB），`donation` 只接受爱发电个人主页链接。
 - 更新时间由生成器从 Git 提交时间推导，作者不能手写。
 - 目录条目的 `manifest`、`package.sha256`、`display` 由 CI 生成；`manifestSha256` 绑定清单原始字节。
@@ -136,6 +151,7 @@ python validate.py                            # 校验工作区已有目录；�
 | 想知道 | 去哪看 |
 | --- | --- |
 | 市场内创作、适配和投稿 | [创作](docs/authoring.md) · [适配](docs/adaptation.md) · [投稿](docs/submission.md) |
+| 纯数据表情包协议与投稿 | [表情包指南](docs/sticker-packs.md) |
 | 4 级 Node 调用与权限 | [Node 指南](docs/node-plugins.md) |
 | 宿主作者配方（Node/Wasm/主题） | [宿主仓库·插件作者入门](https://github.com/Muzi0336/whale_girl/blob/main/docs/插件作者入门.md) |
 | 协议细节、能力表与失败码 | [宿主仓库·插件协议](https://github.com/Muzi0336/whale_girl/blob/main/docs/插件协议.md) |

@@ -8,11 +8,13 @@ PR 目标为 `Muzi0336/WG-plugins:main`，只提交插件源码目录和固定�
 
 先运行 `node scripts/submit.js plugins/<id>`，确认 Python 校验没有被跳过；再报告自己的行为测试和客户端试装结果。市场通用文档、检查器及工作流变更独立走维护 PR，不能夹在插件投稿中。
 
+纯数据表情包走独立投稿范围，只提交 `sticker-packs/<id>-<version>.zip`，使用 `node scripts/submit-sticker-pack.js <zip>` 自检。它只做静态数据校验与不可变检查，不进入可执行插件隔离或 artifact attestation。协议与限制见 [表情包指南](../docs/sticker-packs.md)。
+
 ## 正式门禁
 
 | 阶段 | 运行内容 | 信任与权限 |
 | --- | --- | --- |
-| 静态检查 | 可信生成器派生 v5 目录，校验清单、展示文件、ZIP 条目、大小、SHA-256、源码一致性、版本与包不可变性 | PR 只 checkout base；通过 API 将候选下载为数据，不运行候选源码、构建或自带测试 |
+| 静态检查 | 可信生成器派生 v5 与表情包目录，校验清单、展示文件、ZIP 条目、大小、SHA-256、源码/数据一致性、版本与包不可变性 | PR 只 checkout base；通过 API 将候选下载为数据，不运行候选源码、构建或自带测试 |
 | 隔离检测 | 1–4 级在固定 OCI digest 镜像中，经固定宿主 Runtime/Dispatcher 调用声明的 providers；`agent.tool@1` 逐工具使用合成参数、显式合成同意和 Runtime 直调；使用合成 grant 与模拟宿主返回 | 独立无 token/secret 任务，不 checkout 候选；无网络、只读根、非 root 和资源限制 |
 | 签署 | 将通过检测的报告所列 ZIP 逐一重验哈希，并绑定隔离结果，然后生成 GitHub artifact attestation | 仅 main 的 push 或指定的手动复检；独立 OIDC 任务，不运行插件 |
 

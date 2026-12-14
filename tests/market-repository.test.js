@@ -20,7 +20,12 @@ test('current plugin and persona downloads come from the new repository without 
   const catalogs = collect(root);
   assert.ok(catalogs['index-v5.json'].length > 0);
   assert.ok(catalogs['index-personas.json'].length > 0);
-  for (const entry of Object.values(catalogs).flat()) {
+  assert.equal(catalogs['index-stickers.json'].format, 'whale-sticker-catalog/1');
+  const pluginEntries = [
+    ...catalogs['index-personas.json'],
+    ...catalogs['index-v5.json'],
+  ];
+  for (const entry of pluginEntries) {
     const unified = Boolean(entry.manifest);
     const filename = unified ? path.posix.basename(entry.package.path)
       : `${entry.Id}-${entry.Version}.zip`;

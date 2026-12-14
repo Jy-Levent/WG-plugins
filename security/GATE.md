@@ -1,6 +1,6 @@
 # 当前可信投稿门禁
 
-适用于鲸鲸 4.3 `whale-plugin/1` 市场。作者操作见 [投稿指南](../docs/submission.md)，检测摘要见 [README](README.md)。本页只记录正在使用的架构与边界。
+适用于鲸鲸 4.3 `whale-plugin/1` 市场与 `whale-sticker-pack/1` 纯数据表情包。作者操作见 [投稿指南](../docs/submission.md)，表情包规则见 [表情包指南](../docs/sticker-packs.md)，检测摘要见 [README](README.md)。本页只记录正在使用的架构与边界。
 
 ## 信任与任务拆分
 
@@ -10,7 +10,7 @@
 | 隔离 | 无 token/secret、不 checkout 候选；由可信报告与固定运行时调用候选 ZIP | 与包、清单、provider 和运行时摘要绑定的隔离报告 |
 | 签署 | 仅 main push 或 main 手动复检；独立 OIDC 权限，不执行候选 | 只对报告列出的 ZIP 创建 artifact attestation |
 
-不得从候选导入检查器、工作流、构建脚本或插件自带测试。候选索引不可信：可信 `build-index.js` 从源码清单与包派生 `index-v5.json`，再用可信协议校验。投稿包含插件数据时必须派生出实际条目，不能用空报告通过。
+不得从候选导入检查器、工作流、构建脚本或插件自带测试。候选索引不可信：可信 `build-index.js` 从源码清单、插件包和 `sticker-packs/` 派生 `index-v5.json` 与 `index-stickers.json`，再用可信校验器检查。投稿包含插件数据时必须派生出实际条目。纯数据表情包投稿必须派生出真实条目、保留全部已发布 ZIP 字节，并核对作者与版本；它不进入隔离执行或签名任务。
 
 市场维护与插件数据分别提交；混合 PR 被范围检查拒绝。检查器和策略更新需要维护者审核，CI 不会批准自己的信任根。维护任务不签插件，不应把维护检查通过解释成某个插件已完成隔离。
 
@@ -29,6 +29,7 @@
 - 清单字段、等级、runtime/entry、provides/calls、settingsSchema、展示文件和大小白名单。
 - ZIP 只能包含清单和等级入口，拒绝符号链接、重复条目、加密条目、重复 JSON 键及哈希差异。
 - 已发布版本不可替换、版本不倒退；候选与基线分别从指定仓库和提交取数据。
+- 表情包全部历史 ZIP 逐字节保留，同一 ID 保持作者并只允许发布更高三段版本；ZIP 白名单、store/deflate、重复路径、链接、大小、语义、向量与 SHA-256 均做静态校验。
 - 可信协议先写入临时快照，再生成目录并验证。没有候选 Git 元数据时省略不可核实的更新时间，不允许伪造。
 - PR 变更列表经 base 仓库 PR files API 分页取得，避免依赖跨 fork compare。
 - 合成 grant 下调用每个声明 provider；`agent.tool@1` 遍历每个工具，以合法合成参数、显式合成同意和 Runtime 直调执行，验证输出 schema、取消、超时、授权撤销、状态与任务授权桥接。

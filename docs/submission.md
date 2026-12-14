@@ -1,6 +1,6 @@
 # 插件市场投稿指南
 
-当前市场接收鲸鲸 4.3 的 `whale-plugin/1` 插件和主题，清单以 `protocol.json` 为准。创作从 [作者指南](authoring.md) 开始；适配现有实现先看 [适配检查](adaptation.md)。
+当前市场接收鲸鲸 4.3 的 `whale-plugin/1` 插件和主题，清单以 `protocol.json` 为准。独立纯数据表情包使用 `whale-sticker-pack/1`，完整规则见 [纯数据表情包投稿指南](sticker-packs.md)。创作从 [作者指南](authoring.md) 开始；适配现有实现先看 [适配检查](adaptation.md)。
 
 ## 准备源码和资料
 
@@ -33,6 +33,18 @@ node scripts/submit.js plugins/<id>
 `python validate.py` 校验的是当前工作区已经存在的目录，不能代替对未入目录的新包检查。`build-index.js --check` 仅检查已提交目录是否同步，新投稿目录尚未由 CI 生成时可能报告漂移，不是让作者提交目录补丁。
 
 ZIP 根目录只能是清单和等级入口。可执行插件不需要另写 provenance 或作者签名文件；来源与包哈希由可信门禁报告绑定。人设包的独立格式说明集中在 [根 README](../README.md#人设包)。
+
+## 纯数据表情包
+
+表情包不属于插件等级体系。提交文件固定为 `sticker-packs/<id>-<version>.zip`，包内只允许 `manifest.json`、`semantics.json`、`vectors.json` 和清单声明的图片。市场投稿必须带完整合法语义和向量，使用标准 store 或 deflate，禁止链接、重复路径、重复 JSON 键和其他文件。
+
+作者在仓库根目录执行：
+
+```bash
+node scripts/submit-sticker-pack.js /path/to/<id>-<version>.zip
+```
+
+命令先在临时副本中完成目录生成和 `validate.py` 校验，全部通过后才把 ZIP 放入 `sticker-packs/`。它需要本机 Python，不联网、不提交、不推送，也不修改 `index-stickers.json`。PR 只提交该 ZIP，目录由 CI 生成。字段、版本、大小限制和本地临时副本验证方法见 [表情包指南](sticker-packs.md)。
 
 ## 提交 PR
 

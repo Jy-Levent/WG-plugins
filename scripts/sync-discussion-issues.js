@@ -3,7 +3,7 @@
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { collect } = require('./build-index');
+const { collect, STICKER_INDEX } = require('./build-index');
 
 const REPOSITORY = 'Muzi0336/WG-plugins';
 const AUTHORIZED_LOGINS = new Set(['github-actions[bot]', REPOSITORY.split('/')[0].toLowerCase()]);
@@ -81,7 +81,9 @@ function ghApi(args) {
 function main() {
   const root = path.resolve(__dirname, '..');
   const mappingFile = path.join(root, 'discussion-issues.json');
-  const catalog = Object.values(collect(root)).flat();
+  const catalog = Object.entries(collect(root))
+    .filter(([name]) => name !== STICKER_INDEX)
+    .flatMap(([, entries]) => entries);
   const current = fs.existsSync(mappingFile) ? JSON.parse(fs.readFileSync(mappingFile, 'utf8').replace(/^\uFEFF/, '')) : {};
   if (!catalog.length) return;
   const resource = 'repos/' + REPOSITORY + '/issues';

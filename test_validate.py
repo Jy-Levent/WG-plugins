@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import json
 import os
@@ -7,8 +8,9 @@ import sys
 import tempfile
 import unittest
 import uuid
+from io import BytesIO
 from pathlib import Path
-from zipfile import ZipFile, ZipInfo
+from zipfile import ZIP_BZIP2, ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 from validate import PREFIX, report, validate
 
@@ -1220,6 +1222,319 @@ class V5Tests(unittest.TestCase):
                 shutil.rmtree(self.root / 'plugins' / 'example-plugin', True)
                 (self.root / 'packages' / 'example-plugin-1.0.0.zip').unlink()
                 self.write_index([])
+
+
+class StickerPackTests(unittest.TestCase):
+    def setUp(self):
+        self.root = make_root('market-stickers-')
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.items = []
+
+    def reset(self):
+        shutil.rmtree(self.root, True)
+        self.root.mkdir()
+        self.items = []
+
+    def write_package(self, package_id='sample-pack', version='1.2.3', author='Alice',
+                      images=None, manifest_changes=None, semantics=None, vectors=None,
+                      extra_entries=(), raw_overrides=None, compression=ZIP_DEFLATED,
+                      symlink_entry=None):
+        images = images or [('images/001.png', b'png-bytes'), ('images/002.gif', b'GIF89a-bytes')]
+        files = [{'file': name, 'sha256': sha(data)} for name, data in images]
+        manifest = {
+            'format': 'whale-sticker-pack/1',
+            'id': package_id,
+            'name': '示例表情包',
+            'author': author,
+            'version': version,
+            'category': '开心',
+            'description': '',
+            'license': 'CC0-1.0',
+            'imageCount': len(files),
+            'vectorVersion': 1,
+            'dictionaryVersion': 1,
+            'files': files,
+        }
+        manifest.update(manifest_changes or {})
+        if semantics is None:
+            semantics = {
+                item['sha256']: {
+                    'summary': '开心挥手',
+                    'meaning': '表达高兴',
+                    'visibleText': ['耶'],
+                    'emotion': ['开心'],
+                    'intent': ['庆祝'],
+                    'tone': ['活泼'],
+                    'action': ['挥手'],
+                    'useWhen': ['好消息'],
+                    'avoidWhen': ['道歉'],
+                    'keywords': ['开心'],
+                    'intensity': 3,
+                    'enabled': True,
+                    'source': 'pack',
+                }
+                for item in files
+            }
+        if vectors is None:
+            vectors = {
+                item['sha256']: {
+                    'version': 1,
+                    'values': {'emotion:开心': 1, 'text:挥手': 0.25},
+                }
+                for item in files
+            }
+        raw_entries = {
+            'manifest.json': json.dumps(manifest, ensure_ascii=False, separators=(',', ':')).encode('utf-8'),
+            'semantics.json': json.dumps(semantics, ensure_ascii=False, separators=(',', ':')).encode('utf-8'),
+            'vectors.json': json.dumps(vectors, ensure_ascii=False, separators=(',', ':')).encode('utf-8'),
+            **{name: data for name, data in images},
+            **dict(raw_overrides or {}),
+        }
+        entries = [
+            ('manifest.json', raw_entries['manifest.json']),
+            ('semantics.json', raw_entries['semantics.json']),
+            ('vectors.json', raw_entries['vectors.json']),
+            *((name, raw_entries[name]) for name, _ in images),
+            *extra_entries,
+        ]
+        directory = self.root / 'sticker-packs'
+        directory.mkdir(parents=True, exist_ok=True)
+        filename = f'{package_id}-{version}.zip'
+        package_file = directory / filename
+        buffer = BytesIO()
+        with ZipFile(buffer, 'w', compression=compression) as archive:
+            for name, data in entries:
+                if name == symlink_entry:
+                    info = ZipInfo(name)
+                    info.external_attr = 0o120777 << 16
+                    archive.writestr(info, data)
+                else:
+                    archive.writestr(name, data)
+        package_file.write_bytes(buffer.getvalue())
+        item = {key: value for key, value in manifest.items() if key != 'files'}
+        item['animatedCount'] = sum(entry['file'].endswith('.gif') for entry in files)
+        for entry in files:
+            if entry['file'].endswith('.png') and len(raw_entries[entry['file']]) <= 32 * 1024:
+                item['preview'] = ('data:image/png;base64,'
+                                   + base64.b64encode(raw_entries[entry['file']]).decode('ascii'))
+                break
+        item['package'] = {
+            'path': f'sticker-packs/{filename}',
+            'bytes': len(buffer.getvalue()),
+            'sha256': sha(buffer.getvalue()),
+        }
+        self.items.append(item)
+        return item
+
+    def write_index(self, items=None):
+        (self.root / 'index-stickers.json').write_text(json.dumps({
+            'format': 'whale-sticker-catalog/1',
+            'items': self.items if items is None else items,
+        }, ensure_ascii=False, indent=2), encoding='utf-8')
+
+    def assert_rejected(self, pattern=None):
+        with self.assertRaises(ValueError) as raised:
+            validate(self.root)
+        if pattern:
+            self.assertRegex(str(raised.exception), pattern)
+
+    def test_store_and_deflate_packages_validate_and_report(self):
+        for compression in (ZIP_STORED, ZIP_DEFLATED):
+            with self.subTest(compression=compression):
+                self.reset()
+                self.write_package(compression=compression)
+                self.write_index()
+                self.assertEqual(validate(self.root), 1)
+                result = report(self.root)
+                self.assertTrue(result['ok'], result['errors'])
+                self.assertEqual(result['counts']['stickers'], 1)
+                self.assertEqual(result['stickers'][0]['id'], 'sample-pack')
+                self.assertEqual(result['stickers'][0]['animatedCount'], 1)
+
+    def test_versions_accept_0_or_nonzero_1_to_9_digit_parts(self):
+        for version in ('0.0.0', '1.2.3', '999999999.0.1', '1.0.999999999'):
+            with self.subTest(version=version):
+                self.reset()
+                self.write_package(version=version)
+                self.write_index()
+                self.assertEqual(validate(self.root), 1)
+        for version in ('00.0.0', '01.2.3', '1.02.3', '1.2.03', '1.0', '1.0.0.0',
+                        '1000000000.0.0', '-1.0.0'):
+            with self.subTest(version=version):
+                self.reset()
+                self.write_package(version=version)
+                self.write_index()
+                self.assert_rejected()
+
+    def test_catalog_uses_highest_version_and_keeps_old_zip(self):
+        first = self.write_package(version='1.0.0')
+        second = self.write_package(version='2.0.0')
+        self.write_index([second])
+        self.assertEqual(validate(self.root), 1)
+        self.assertTrue((self.root / first['package']['path']).is_file())
+        output = report(self.root)
+        self.assertEqual(output['stickers'][0]['version'], '2.0.0')
+
+    def test_author_must_stay_consistent_across_versions(self):
+        self.write_package(version='1.0.0', author='Alice')
+        second = self.write_package(version='2.0.0', author='Bob')
+        self.write_index([second])
+        self.assert_rejected('same author')
+
+    def test_manifest_fields_and_image_hashes_are_strict(self):
+        cases = [
+            ({'format': 'wrong'}, None, None, 'format'),
+            ({'name': ''}, None, None, 'name'),
+            ({'author': ''}, None, None, 'author'),
+            ({'category': '../bad'}, None, None, 'category'),
+            ({'category': '_bad'}, None, None, 'category'),
+            ({'imageCount': 201}, None, None, 'imageCount'),
+            ({'vectorVersion': 2}, None, None, 'vectorVersion'),
+            ({'unknown': True}, None, None, 'unknown'),
+        ]
+        for changes, semantics, vectors, pattern in cases:
+            with self.subTest(changes=changes):
+                self.reset()
+                self.write_package(manifest_changes=changes, semantics=semantics, vectors=vectors)
+                self.write_index()
+                self.assert_rejected(pattern)
+
+        self.reset()
+        self.write_package(images=[('images/a.png', b'same'), ('images/b.png', b'same')])
+        self.write_index()
+        self.assert_rejected('unique')
+
+        self.reset()
+        self.write_package(images=[('images/../evil.png', b'bad')])
+        self.write_index()
+        self.assert_rejected('unsafe ZIP entry|image path')
+
+    def test_semantics_and_vectors_are_complete_and_safe(self):
+        one_image = [('images/001.png', b'png-bytes')]
+        digest = sha(b'png-bytes')
+        self.write_package(images=one_image, semantics={
+            digest: {'summary': 'x', 'source': 'official'},
+        })
+        self.write_index()
+        self.assert_rejected('source')
+
+        self.reset()
+        self.write_package(images=one_image, semantics={digest: {'source': 'pack'}})
+        self.write_index()
+        self.assert_rejected('summary or meaning')
+
+        self.reset()
+        bad_vectors = {
+            digest: {'version': 1, 'values': {'emotion:开心': 0}},
+        }
+        self.write_package(images=one_image, vectors=bad_vectors)
+        self.write_index()
+        self.assert_rejected('finite positive')
+
+        self.reset()
+        self.write_package(images=one_image, vectors={digest: {'version': 1, 'values': {}}})
+        self.write_index()
+        # 空 values 是稀疏正数对象，但 key 集合不完整时仍必须拒绝缺失向量。
+        self.assertEqual(validate(self.root), 1)
+        missing_digest = 'f' * 64
+        self.reset()
+        self.write_package(images=one_image, vectors={missing_digest: {'version': 1, 'values': {}}})
+        self.write_index()
+        self.assert_rejected('one vector for every image')
+
+    def test_zip_whitelist_duplicate_paths_links_and_compression(self):
+        self.write_package(extra_entries=[('run.js', b'bad')])
+        self.write_index()
+        self.assert_rejected('only manifest.json')
+
+        self.reset()
+        self.write_package(extra_entries=[('manifest.json', b'{}')])
+        self.write_index()
+        self.assert_rejected('duplicate ZIP entries')
+
+        self.reset()
+        self.write_package(symlink_entry='images/001.png')
+        self.write_index()
+        self.assert_rejected('symlinks')
+
+        self.reset()
+        self.write_package(compression=ZIP_BZIP2)
+        self.write_index()
+        self.assert_rejected('stored and deflated')
+
+    def test_duplicate_json_keys_and_json_size_limits(self):
+        self.write_package(raw_overrides={
+            'manifest.json': b'{"format":"bad","format":"whale-sticker-pack/1"}',
+        })
+        self.write_index()
+        self.assert_rejected('duplicate JSON key')
+        for name, limit, raw in (
+            ('manifest.json', 128 * 1024, b' ' * (128 * 1024 + 1)),
+            ('semantics.json', 2 * 1024 * 1024, b' ' * (2 * 1024 * 1024 + 1)),
+            ('vectors.json', 4 * 1024 * 1024, b' ' * (4 * 1024 * 1024 + 1)),
+        ):
+            with self.subTest(name=name):
+                self.reset()
+                self.write_package(raw_overrides={name: raw})
+                self.write_index()
+                self.assert_rejected('exceeds size limit')
+
+    def test_image_and_total_uncompressed_limits(self):
+        self.reset()
+        self.write_package(images=[('images/big.png', b'x' * (4 * 1024 * 1024 + 1))])
+        self.write_index()
+        self.assert_rejected('4 MiB|exceeds size limit')
+
+        self.reset()
+        self.write_package(
+            images=[(f'images/{index:03}.png',
+                     bytes([index]) + b'x' * (4 * 1024 * 1024 - 1))
+                    for index in range(5)],
+            compression=ZIP_STORED,
+        )
+        self.write_index()
+        self.assert_rejected('16 MiB')
+
+        self.reset()
+        self.write_package(images=[(f'images/{index:03}.png', bytes([index]))
+                                   for index in range(201)])
+        self.write_index()
+        self.assert_rejected('too many files|imageCount')
+
+        self.reset()
+        many = [(f'images/{index:03}.png', bytes([index]) + b'x' * (4 * 1024 * 1024 - 1))
+                for index in range(9)]
+        self.write_package(images=many)
+        self.write_index()
+        self.assert_rejected('exceeds 32 MiB')
+
+    def test_preview_is_optional_and_limited_to_32_kib(self):
+        item = self.write_package(images=[('images/big.png', b'x' * (32 * 1024 + 1))])
+        self.assertNotIn('preview', item)
+        self.write_index()
+        self.assertEqual(validate(self.root), 1)
+        item['preview'] = 'data:image/png;base64,' + base64.b64encode(b'x' * (32 * 1024 + 1)).decode('ascii')
+        self.write_index()
+        self.assert_rejected('exceeds 32 KiB|does not match')
+
+    def test_catalog_must_match_package_bytes_and_cover_every_current_id(self):
+        item = self.write_package()
+        item['package']['sha256'] = '0' * 64
+        self.write_index()
+        self.assert_rejected('does not match|SHA-256')
+
+        self.reset()
+        item = self.write_package()
+        self.write_index([])
+        self.assert_rejected('missing entries')
+
+        self.reset()
+        self.write_index([{
+            **item,
+            'id': 'missing-pack',
+            'package': {**item['package'], 'path': 'sticker-packs/missing-pack-1.2.3.zip'},
+        }])
+        self.assert_rejected('missing from sticker-packs')
 
 
 class ProtocolSourceTests(unittest.TestCase):

@@ -1,6 +1,7 @@
 name: index
 
-# 目录（index*.json）不再由投稿人手改，统一从 plugins/ + packages/ 生成：
+# 目录（index*.json）不再由投稿人手改，统一从 plugins/、packages/、
+# sticker-packs/ 生成：
 #   · PR：用可信 base 的 build-index.js 在临时副本里生成目录，候选只提供数据；
 #   · main：自动把生成结果提交回仓库，避免目录和包长期漂移。
 on:
@@ -16,8 +17,10 @@ on:
       - 'test_validate.py'
       - 'plugins/**'
       - 'packages/**'
+      - 'sticker-packs/**'
       - 'discussion-issues.json'
       - 'scripts/build-index.js'
+      - 'scripts/sticker-packs.js'
       - 'scripts/v5.js'
       - 'scripts/sync-discussion-issues.js'
       - 'scripts/sync-discussion-issues.test.js'
@@ -68,14 +71,14 @@ jobs:
           cp -a trusted "$RUNNER_TEMP/market"
           rm -rf "$RUNNER_TEMP/market/.git"
           if [ -d candidate ]; then
-            for path in plugins packages provenance; do
+            for path in plugins packages provenance sticker-packs; do
               if [ -e "candidate/$path" ] && find "candidate/$path" -type l -print -quit | grep -q .; then
                 echo "symlinks are not allowed in candidate data: $path"
                 exit 1
               fi
             done
           fi
-          for path in plugins packages provenance discussion-issues.json; do
+          for path in plugins packages provenance sticker-packs discussion-issues.json; do
             rm -rf "$RUNNER_TEMP/market/$path"
             if [ -e "candidate/$path" ]; then cp -a "candidate/$path" "$RUNNER_TEMP/market/$path"; fi
           done
@@ -133,7 +136,10 @@ jobs:
             fi
             node scripts/build-index.js || return $?
 
-            if git diff --quiet -- discussion-issues.json index*.json; then
+            # 首次生成的 index-stickers.json 尚未被追踪，必须暂存后再比较；
+            # git diff --quiet 只检查已追踪文件，会漏掉未追踪的新目录。
+            git add -- discussion-issues.json index*.json || return $?
+            if git diff --cached --quiet; then
               if [ "$discussion_failed" -ne 0 ]; then
                 echo '::error::目录已同步，评论入口补齐失败。可在 main 上重新运行 index。'
                 return 2
@@ -142,7 +148,6 @@ jobs:
               return 0
             fi
 
-            git add discussion-issues.json index*.json || return $?
             git commit -m 'market: 自动同步目录和评论入口' || return $?
             if git push origin HEAD:main; then
               if [ "$discussion_failed" -ne 0 ]; then
