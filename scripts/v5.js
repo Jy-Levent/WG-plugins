@@ -14,6 +14,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { readZip } = require('./zip');
+const marketCategories = require('./market-categories.json');
 
 const ROOT = path.resolve(__dirname, '..');
 const V5_INDEX = 'index-v5.json';
@@ -104,12 +105,21 @@ function displayFor(root, directory, manifest) {
     meta = readJsonStrict(metaFile, `plugins/${pluginId}/${DISPLAY_FILE}`);
     if (!asObject(meta)) throw new Error(`plugins/${pluginId}/${DISPLAY_FILE} 必须是对象`);
     for (const key of Object.keys(meta)) {
-      if (!['readme', 'images', 'donation'].includes(key)) {
+      if (!['readme', 'images', 'donation', 'category'].includes(key)) {
         throw new Error(`plugins/${pluginId}/${DISPLAY_FILE} 含未知字段 ${key}`);
       }
     }
   }
   const display = {};
+  if (Object.hasOwn(meta, 'category') &&
+      (manifest.kind === 'theme' || !marketCategories.categories.includes(meta.category))) {
+    throw new Error(`plugins/${pluginId}/${DISPLAY_FILE}: category 必须是允许的功能插件分类`);
+  }
+  if (manifest.kind !== 'theme') {
+    const category = meta.category ??
+      (Object.hasOwn(marketCategories.existing, pluginId) ? marketCategories.existing[pluginId] : undefined);
+    if (category !== undefined) display.category = category;
+  }
   const readmeName = meta.readme === undefined ? 'README.md' : meta.readme;
   if (typeof readmeName !== 'string' || !readmeName || /[/\\]/.test(readmeName)
     || readmeName === '..' || !readmeName.toLowerCase().endsWith('.md')) {

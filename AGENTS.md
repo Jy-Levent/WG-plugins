@@ -50,7 +50,7 @@ submit 已包含打包，不要先执行 package 再重复生成同版本包；�
 
 - 插件设置只在插件卡片提供，验收需覆盖保存和读取、默认值、旧配置和无效值。
 - `plugins/<id>/README.md` 写清每个字段的用途、默认值、类型与范围，以及可直接复制的设置 JSON；`GUIDE.md` 仅用于该作品的使用说明。
-- `plugins/<id>/market.json` 只接受 `readme`、`images`、`donation`：`readme` 默认 `README.md`；`images` 最多 8 张；`donation` 只接受爱发电个人主页链接。更新时间由生成器从 Git 提交时间推导，作者不能手写。
+- `plugins/<id>/market.json` 接受 `readme`、`images`、`donation` 和功能插件的可选 `category`。取值见 [市场分类](README.md#市场分类)。`readme` 默认 `README.md`，`images` 最多 8 张，`donation` 只接受爱发电个人主页链接。更新时间由生成器从 Git 提交时间推导。
 - 插件不得在主工作台、状态栏、系统设置或托盘自行加入口；配置、权限确认、预览、运行和结果统一在「插件市场 → 已安装 → 设置」。
 
 ## 6. 检测、不可变性与发布证据

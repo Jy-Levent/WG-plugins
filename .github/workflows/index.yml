@@ -22,6 +22,7 @@ on:
       - 'scripts/build-index.js'
       - 'scripts/sticker-packs.js'
       - 'scripts/v5.js'
+      - 'scripts/market-categories.json'
       - 'scripts/sync-discussion-issues.js'
       - 'scripts/sync-discussion-issues.test.js'
       - 'scripts/sync-package-release.js'

@@ -18,6 +18,11 @@ for (const [example, id] of [['tool-node', 'docs-tool'], ['theme-minimal', 'docs
       const manifestFile = path.join(source, 'plugin.json');
       const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
       manifest.id = id;
+      if (manifest.kind !== 'theme') {
+        const marketFile = path.join(source, 'market.json');
+        const metadata = JSON.parse(fs.readFileSync(marketFile, 'utf8'));
+        fs.writeFileSync(marketFile, JSON.stringify({ ...metadata, category: 'memory' }));
+      }
       fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + '\n');
       if (manifest.kind === 'theme') {
         const themeFile = path.join(source, 'theme.json');

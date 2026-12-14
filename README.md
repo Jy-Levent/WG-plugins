@@ -44,9 +44,24 @@
 
 - 同一 ID 更新必须提高 `version`、保持作者一致；已发布的同版本 ZIP 不可覆盖，撤回只移除目录条目。
 - 纯数据表情包同样按 ID 保持作者一致并提高三段版本。已发布 `sticker-packs/<id>-<version>.zip` 不可改写或删除；目录按 ID 选择最高版本，旧 ZIP 保留追溯。
-- 展示元数据 `plugins/<id>/market.json` 只接受 `readme`、`images`、`donation`；`readme` 默认 `README.md`（≤64 KiB），`images` 最多 8 张（PNG/JPG/GIF，单张 ≤2 MiB），`donation` 只接受爱发电个人主页链接。
+- 展示元数据 `plugins/<id>/market.json` 接受 `readme`、`images`、`donation` 和功能插件的可选 `category`。`readme` 默认 `README.md`（≤64 KiB），`images` 最多 8 张（PNG/JPG/GIF，单张 ≤2 MiB），`donation` 只接受爱发电个人主页链接。
 - 更新时间由生成器从 Git 提交时间推导，作者不能手写。
 - 目录条目的 `manifest`、`package.sha256`、`display` 由 CI 生成；`manifestSha256` 绑定清单原始字节。
+
+### 市场分类
+
+启动器按功能插件、启动器主题、人设包和表情包浏览。功能插件还有主要用途标签，卡片上的 1–4 级标识继续说明运行权限。
+
+| 功能分类 | `category` | 常见用途 |
+| --- | --- | --- |
+| 聊天与群聊 | `chat` | 接话、回复规则、群聊管理 |
+| 模型与检索 | `models` | 模型接入、路由、搜索与 Agent 查询 |
+| 记忆与记录 | `memory` | 上下文、跨会话记忆、笔记 |
+| 语音与娱乐 | `media` | 语音语气、点歌、翻唱 |
+| 自动化 | `automation` | 定时任务、主动搭话、自动投递 |
+| 实用工具 | `utilities` | 文本处理、日报整理等手动工具 |
+
+投稿功能插件时，可在 `plugins/<id>/market.json` 填写一个主要用途，例如 `{"category":"memory"}`。生成器将其写入 `index-v5.json` 的 `display.category`。已有插件由市场按主要用途归类。对于没有分类的旧目录和本地插件，启动器会根据清单能力选择默认分类。
 
 ## 5. 安全检测
 
