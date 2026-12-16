@@ -82,3 +82,7 @@ submit 已包含打包，不要先执行 package 再重复生成同版本包；�
 - 规则、协议及制作知识只更新其维护入口；历史来源摘要不冒充当前同步状态。维护改动需跑 `node scripts/skills/whale-plugin-author/scripts/verify-sources.js .` 与受影响回归；新增维护检查接入无写权限、无 secrets 的 `security-selftest`，不得移入可信投稿门禁执行候选代码。
 
 上述规则的事故依据、现有防护和未解决项见[2026-12-08 至 12-16 复盘](docs/retrospectives/2026-12-08-to-16.md)。跨项目的复盘与排错流程由独立 `root-cause-review` Skill 维护，`whale-plugin-author` 保持插件市场职责。
+
+## 10. 仓库开发与验证
+
+维护生成器、校验器、工作流或安全门禁时，先看[仓库开发与验证](docs/development.md)了解代码入口和本地测试命令。常规 Node.js 与 Python 测试统一运行 `node scripts/test.js`。宿主运行时集成测试需要鲸鲸主仓库，缺少时会明确跳过。

@@ -181,7 +181,7 @@ test('同一 id 的版本作者必须一致，错误提交不能覆盖旧版本'
 function copySubmissionFixture(temp) {
   const scripts = path.join(temp, 'scripts');
   fs.mkdirSync(scripts, { recursive: true });
-  for (const name of ['build-index.js', 'sticker-packs.js', 'v5.js', 'market-categories.json', 'zip.js', 'submit-sticker-pack.js']) {
+  for (const name of ['build-index.js', 'sticker-packs.js', 'plugin-market.js', 'market-categories.json', 'zip.js', 'submit-sticker-pack.js']) {
     fs.copyFileSync(path.join(ROOT, 'scripts', name), path.join(scripts, name));
   }
   fs.copyFileSync(path.join(ROOT, 'validate.py'), path.join(temp, 'validate.py'));

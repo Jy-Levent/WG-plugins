@@ -51,7 +51,7 @@ function emit(zipName, bytes) {
 }
 
 function packV5(directory, manifest) {
-  const { loadProtocol } = require('./v5');
+  const { loadProtocol } = require('./plugin-market');
   const registry = loadProtocol(ROOT);
   const isTheme = manifest.kind === 'theme';
   if (isTheme && Object.hasOwn(manifest, 'level')) {
@@ -105,7 +105,7 @@ function packV5(directory, manifest) {
     let theme;
     try { theme = JSON.parse(stripBom(entryBytes.toString('utf8'))); }
     catch { console.error('theme.json 不是合法 JSON'); return 1; }
-    const { themeAssets } = require('./v5');
+    const { themeAssets } = require('./plugin-market');
     let assets;
     try { assets = themeAssets(theme); }
     catch (error) { console.error(error.message); return 1; }

@@ -21,7 +21,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
-const v5 = require('./v5');
+const pluginMarket = require('./plugin-market');
 const stickerPacks = require('./sticker-packs');
 const { readZip } = require('./zip');
 
@@ -34,7 +34,7 @@ function stripBom(text) {
 const PREFIX = 'https://raw.githubusercontent.com/Muzi0336/WG-plugins/main/packages/';
 const PERSONA = 'index-personas.json';
 const BY_API = { 1: 'index.json', 2: 'index-v2.json', 3: 'index-v3.json', 4: 'index-v4.json' };
-const V5_INDEX = v5.V5_INDEX;
+const V5_INDEX = pluginMarket.V5_INDEX;
 const STICKER_INDEX = stickerPacks.STICKER_INDEX;
 const MAX_PACKAGE_BYTES = 16 * 1024 * 1024;
 
@@ -85,7 +85,7 @@ function collect(root = ROOT, options = {}) {
   if (options.legacyOnly) throw new Error('旧协议目录已冻结，不再生成旧包目录');
   const out = {
     [PERSONA]: [],
-    [V5_INDEX]: v5.collectV5(root),
+    [V5_INDEX]: pluginMarket.collectV5(root),
     [STICKER_INDEX]: stickerPacks.collectStickerCatalog(root),
   };
   const plugins = path.join(root, 'plugins');
