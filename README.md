@@ -79,6 +79,7 @@
 
 ## 6. 市场维护
 
+- [仓库开发与验证](docs/development.md)
 - [投稿范围与审核流程](docs/submission.md)
 - [表情包验收与目录规则](docs/sticker-packs.md)
 - [检测、隔离与溯源](security/README.md)

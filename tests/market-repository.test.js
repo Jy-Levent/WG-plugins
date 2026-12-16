@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const { collect, PREFIX } = require('../scripts/build-index');
-const v5 = require('../scripts/v5');
+const pluginMarket = require('../scripts/plugin-market');
 const marketCategories = require('../scripts/market-categories.json');
 const { syncDiscussions } = require('../scripts/sync-discussion-issues');
 
@@ -17,7 +17,7 @@ const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 
 test('current plugin and persona downloads come from the new repository without repacking', () => {
   assert.equal(PREFIX, expectedPrefix);
-  assert.equal(v5.PREFIX, expectedPrefix);
+  assert.equal(pluginMarket.PREFIX, expectedPrefix);
   const catalogs = collect(root);
   assert.ok(catalogs['index-v5.json'].length > 0);
   assert.ok(catalogs['index-personas.json'].length > 0);

@@ -9,7 +9,7 @@
  * 做三件事：
  *   1. 打包到 packages/<id>-<version>.zip（已存在则拒绝，防止覆盖旧版本）
  *   2. 在临时副本里重新生成目录
- *   3. 用 market 的 validate.py 校验（没有 python 就跳过并提示）
+ *   3. 用 market 的 validate.py 校验（缺少 Python 时在打包前失败）
  *
  * 然后打印下一步要执行的 git / gh 命令。它不联网、不提交、不推送。
  */
@@ -61,6 +61,12 @@ function main(argv) {
   }
   const manifest = JSON.parse(stripBom(fs.readFileSync(manifestFile, 'utf8')));
 
+  // 缺少必需校验器时不能生成待投稿产物，更不能把跳过当成自检通过。
+  if (!hasPython()) {
+    console.error('缺少 Python；无法完成市场集成校验，未生成 ZIP。安装 Python 后重新运行投稿自检。');
+    return 1;
+  }
+
   console.log('\n[1/3] 打包');
   const before = fs.existsSync(path.join(ROOT, 'packages', `${manifest.Id}-${manifest.Version}.zip`));
   try {
@@ -84,12 +90,8 @@ function main(argv) {
     run('build-index.js', ['--root', temp], { cwd: temp });
 
     console.log('\n[3/3] 市场校验');
-    if (!hasPython()) {
-      console.log('  跳过：本机没有 python。提交前在 CI 上会跑同样的校验。');
-    } else {
-      const result = execFileSync('python', ['validate.py'], { cwd: temp, encoding: 'utf8' });
-      process.stdout.write(result);
-    }
+    const result = execFileSync('python', ['validate.py'], { cwd: temp, encoding: 'utf8' });
+    process.stdout.write(result);
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
   }

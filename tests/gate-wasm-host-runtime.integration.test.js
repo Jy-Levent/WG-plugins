@@ -8,13 +8,14 @@ const path = require('node:path');
 const test = require('node:test');
 
 const MARKET_ROOT = path.resolve(__dirname, '..');
-const HOST_ROOT = path.resolve(process.env.WHALE_HOST_ROOT || path.join(MARKET_ROOT, '..', 'whale-feat-4.3'));
+const HOST_ROOT_CONFIGURED = Boolean(process.env.WHALE_HOST_ROOT);
+const HOST_ROOT = path.resolve(process.env.WHALE_HOST_ROOT || path.join(MARKET_ROOT, '..', 'whale_gril'));
 const RUNTIME_PATH = path.join(HOST_ROOT, 'src', 'services', 'unifiedPluginRuntime.js');
 
-assert.ok(fs.existsSync(RUNTIME_PATH),
-  `host runtime not found at ${RUNTIME_PATH}; set WHALE_HOST_ROOT to the whale_girl checkout`);
-
-const { UnifiedPluginRuntime } = require(RUNTIME_PATH);
+const HOST_RUNTIME_AVAILABLE = fs.existsSync(RUNTIME_PATH);
+const HOST_RUNTIME_SKIP = !HOST_RUNTIME_AVAILABLE && !HOST_ROOT_CONFIGURED
+  ? `需要鲸鲸主仓库，当前未找到 ${RUNTIME_PATH}`
+  : false;
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 
 function message(overrides = {}) {
@@ -38,6 +39,7 @@ function input(overrides = {}) {
 }
 
 function install(t, id, settings) {
+  const { UnifiedPluginRuntime } = require(RUNTIME_PATH);
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), `whale-host-runtime-${id}-`));
   const pluginRoot = path.join(dataDir, 'plugins');
   const installDir = path.join(pluginRoot, id);
@@ -74,7 +76,9 @@ function install(t, id, settings) {
   return { runtime, dataDir };
 }
 
-test('quiet-group 通过真实 UnifiedPluginRuntime 启动 unifiedWasmWorker 并返回 skip/pass', async t => {
+test('quiet-group 通过真实 UnifiedPluginRuntime 启动 unifiedWasmWorker 并返回 skip/pass', {
+  skip: HOST_RUNTIME_SKIP,
+}, async t => {
   const id = 'quiet-group';
   const { runtime } = install(t, id, { groups: 'quiet-group' });
   const flow = runtime.read(id);
@@ -91,7 +95,9 @@ test('quiet-group 通过真实 UnifiedPluginRuntime 启动 unifiedWasmWorker 并
   { action: 'pass' });
 });
 
-test('group-invite-reply 通过真实 UnifiedPluginRuntime 启动 unifiedWasmWorker 并返回 wake/pass', async t => {
+test('group-invite-reply 通过真实 UnifiedPluginRuntime 启动 unifiedWasmWorker 并返回 wake/pass', {
+  skip: HOST_RUNTIME_SKIP,
+}, async t => {
   const id = 'group-invite-reply';
   const { runtime } = install(t, id, {
     enabled: true,
