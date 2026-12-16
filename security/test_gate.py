@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -423,6 +424,25 @@ class IsolationTests(unittest.TestCase):
             entries = [entry_for(file, manifest)]
             with self.assertRaisesRegex(isolated.Blocked, 'Docker is unavailable'):
                 isolated.isolate(entries, root / 'packages', Path('.'), pin, docker=lambda: False)
+
+    def test_silent_container_failure_retains_exit_code_and_package_identity(self):
+        with _tmp() as root:
+            file, manifest = make_package(root)
+            entry = dict(entry_for(file, manifest), provides=['tool.run@1'])
+            with patch.object(isolated, 'verify_runtime'), \
+                    patch.object(isolated, 'verify_runtime_supports'), \
+                    patch.object(isolated, 'pinned_registry', return_value={}), \
+                    patch.object(isolated, 'container_command', return_value=['fixture-container']), \
+                    patch.object(isolated.subprocess, 'run'):
+                for code in (125, 137, -9):
+                    with self.subTest(code=code), self.assertRaises(isolated.Blocked) as raised:
+                        isolated.isolate([entry], root / 'packages', Path('.'), self.pin('verified'),
+                                         docker=lambda: True,
+                                         run=lambda *args, **kwargs: subprocess.CompletedProcess(args, code, '', ''))
+                    self.assertEqual(raised.exception.code, 'isolation_failed')
+                    self.assertIn('exit code ' + str(code), str(raised.exception))
+                    self.assertIn('sample@1.0.0', str(raised.exception))
+                    self.assertIn('no stdout/stderr', str(raised.exception))
 
     def test_static_only_submission_skips_isolation(self):
         with _tmp() as root:

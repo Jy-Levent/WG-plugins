@@ -43,9 +43,20 @@ jobs:
         if: hashFiles('plugins/group-invite-reply/plugin.wasm') != ''
         env:
           WHALE_HOST_ROOT: ${{ github.workspace }}/host
-        run: node --test tests/gate-wasm-parity.test.js tests/gate-wasm-host-runtime.integration.test.js
+          WHALE_APP_ROOT: ${{ github.workspace }}/host
+        run: |
+          node --test tests/gate-wasm-parity.test.js tests/gate-wasm-host-runtime.integration.test.js
+          node plugins/followup-window/test/host.js
+      - name: 已检查插件的合成行为回归（非门禁）
+        run: |
+          node --test tests/care-plus-smart-care/behavior.test.js
+          node plugins/followup-window/test/run.js
       - name: 维护脚本回归
         run: node --test scripts/sync-package-release.test.js scripts/sync-discussion-issues.test.js tests/sticker-packs.test.js tests/market-docs.test.js tests/submit-workflow.test.js
+      - name: 市场契约与工具包一致性（非门禁）
+        run: |
+          node scripts/skills/whale-plugin-author/scripts/verify-sources.js .
+          node --test tests/market-repository.test.js tests/sync-plugin-protocol.test.js tests/audit-worktrees.test.js
       - name: 检测器对抗回归
         env:
           PYTHONUTF8: '1'

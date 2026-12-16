@@ -32,6 +32,38 @@ function market(t) {
   return temp;
 }
 
+test('缺少 Python 时投稿失败，不生成 ZIP，也不输出自检通过', t => {
+  const temp = market(t);
+  const project = 'plugins/missing-python';
+  run(temp, [cli, 'init', project, '4']);
+  const env = Object.fromEntries(Object.entries(process.env)
+    .filter(([key]) => key.toLowerCase() !== 'path'));
+  env.PATH = '';
+  const result = spawnSync(process.execPath, ['scripts/submit.js', project], {
+    cwd: temp, encoding: 'utf8', env, timeout: 60000,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 1, result.stdout + '\n' + result.stderr);
+  assert.match(result.stderr, /缺少 Python/);
+  assert.doesNotMatch(result.stdout, /本地自检通过|gh pr create/);
+  assert.ok(!fs.existsSync(path.join(temp, 'packages', 'missing-python-1.0.0.zip')));
+  assert.deepEqual(fs.readdirSync(temp).filter(name => /^index.*\.json$/.test(name)), []);
+});
+
+test('Python 校验失败时不输出投稿成功，已有包保持不变', t => {
+  const temp = market(t);
+  const project = 'plugins/rejected-validation';
+  run(temp, [cli, 'init', project, '4']);
+  fs.mkdirSync(path.join(temp, 'packages'));
+  const previous = path.join(temp, 'packages', 'previous-1.0.0.zip');
+  fs.writeFileSync(previous, 'previous immutable package');
+  fs.writeFileSync(path.join(temp, 'validate.py'), 'import sys\nsys.exit(7)\n');
+  const result = run(temp, ['scripts/submit.js', project], 1);
+  assert.doesNotMatch(result.stdout, /本地自检通过|gh pr create/);
+  assert.equal(fs.readFileSync(previous, 'utf8'), 'previous immutable package');
+  assert.deepEqual(fs.readdirSync(temp).filter(name => /^index.*\.json$/.test(name)), []);
+});
+
 for (const kind of ['1', '2', '3', '4', 'theme']) {
   test(`Skill 生成的 ${kind === 'theme' ? '独立主题' : kind + ' 级插件'}通过市场投稿且两份 ZIP 内容一致`, t => {
     const temp = market(t);

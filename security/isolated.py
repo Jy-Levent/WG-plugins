@@ -616,8 +616,11 @@ def isolate(entries, packages, runtime, pin=None, docker=docker_available, run=s
             finally:
                 subprocess.run(['docker', 'rm', '-f', name], capture_output=True, timeout=15, env=safe_env())
             if child.returncode != 0:
-                tail = ascii_text((child.stderr or child.stdout or ''), 160)
-                raise Blocked('isolation_failed', 'isolated runtime exited with an error: ' + tail)
+                tail = ascii_text((child.stderr or child.stdout or ''), 160) or 'no stdout/stderr'
+                subject = ascii_text(str(entry.get('id')) + '@' + str(entry.get('version')), 96)
+                raise Blocked('isolation_failed',
+                              'isolated runtime failed for ' + subject
+                              + ' (exit code ' + str(child.returncode) + '): ' + tail)
             outcome = parse_harness_stdout(child.stdout)
             results.append(verify_outcome(outcome, secret, entry, source, pin, registry))
     return {'status': 'passed', 'entries': results}
